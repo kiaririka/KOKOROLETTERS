@@ -10,6 +10,8 @@ import {
   collection, 
   serverTimestamp 
 } from "firebase/firestore";
+import { RegionConfig } from "./types.ts";
+import { REGIONS_METADATA, LORE_DATA } from "./data/lore.ts";
 
 export const firebaseConfig = {
   apiKey: "AIzaSyBTlvRy95FWFAMGTGRznoFDsXphZ0sfEUI",
@@ -673,4 +675,88 @@ export async function seedSampleData(): Promise<{ orders: number; newsletter: nu
   }
 
   return { orders: sampleOrders.length, newsletter: sampleNews.length };
+}
+
+const REGIONS_LOCAL_KEY = "kokoro_regions_config_v1";
+
+/**
+ * Returns default 12-region itinerary merged with lore content.
+ */
+export function getDefaultRegionConfigs(): RegionConfig[] {
+  return REGIONS_METADATA.map((meta) => {
+    const lore = LORE_DATA[meta.region_id];
+    return {
+      region_id: meta.region_id,
+      region_name: meta.region_name,
+      month: meta.month,
+      release_date: meta.release_date,
+      subtitle: "",
+      lore_content: lore?.lore_content || "",
+      assets_url: lore?.assets_url || "",
+      isArchived: false,
+      archivePriceINR: 999,
+      archivePriceUSD: 15,
+      isCustomArchive: false,
+    };
+  });
+}
+
+/**
+ * Loads custom map place names, monthly schedule, and archive mails from Firestore (with localStorage fallback).
+ */
+export async function getRegionConfigs(): Promise<RegionConfig[]> {
+  const defaults = getDefaultRegionConfigs();
+  try {
+    const snap = await getDoc(doc(db, "site_config", "regions"));
+    if (snap.exists()) {
+      const data = snap.data();
+      if (Array.isArray(data?.regions) && data.regions.length > 0) {
+        try {
+          localStorage.setItem(REGIONS_LOCAL_KEY, JSON.stringify(data.regions));
+        } catch {
+          // ignore storage write errors
+        }
+        return data.regions as RegionConfig[];
+      }
+    }
+  } catch (err) {
+    console.warn("Firestore getRegionConfigs notice:", err);
+  }
+
+  try {
+    const raw = localStorage.getItem(REGIONS_LOCAL_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as RegionConfig[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore storage read errors
+  }
+
+  return defaults;
+}
+
+/**
+ * Saves edited map place names, monthly order, and archive month mails to Firestore + localStorage.
+ */
+export async function saveRegionConfigs(regions: RegionConfig[]): Promise<{ savedToFirestore: boolean }> {
+  try {
+    localStorage.setItem(REGIONS_LOCAL_KEY, JSON.stringify(regions));
+  } catch {
+    // ignore
+  }
+
+  try {
+    await setDoc(doc(db, "site_config", "regions"), {
+      regions,
+      updatedAt: serverTimestamp(),
+      updatedDate: new Date().toISOString(),
+    });
+    return { savedToFirestore: true };
+  } catch (err) {
+    console.warn("Firestore saveRegionConfigs notice (saved locally):", err);
+    return { savedToFirestore: false };
+  }
 }

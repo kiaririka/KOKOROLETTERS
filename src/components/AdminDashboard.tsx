@@ -14,12 +14,19 @@ import {
   Package,
   Truck,
   CheckCircle2,
-  MapPin
+  MapPin,
+  Plus,
+  Save,
+  Trash2,
+  Archive
 } from "lucide-react";
 import { 
   getAllOrders, 
   getAllNewsletter, 
   getAllWaitlist,
+  getRegionConfigs,
+  saveRegionConfigs,
+  getDefaultRegionConfigs,
   updateOrderStatus, 
   seedSampleData,
   checkAndExpireOverdueSubscriptions,
@@ -27,17 +34,26 @@ import {
   NewsletterRecord,
   WaitlistRecord
 } from "../firestoreService.ts";
+import { RegionConfig } from "../types.ts";
+import { getMonthName } from "../data/lore.ts";
 
-export default function AdminDashboard() {
+interface AdminDashboardProps {
+  onRegionsUpdated?: (configs: RegionConfig[]) => void;
+}
+
+export default function AdminDashboard({ onRegionsUpdated }: AdminDashboardProps) {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [newsletters, setNewsletters] = useState<NewsletterRecord[]>([]);
   const [waitlist, setWaitlist] = useState<WaitlistRecord[]>([]);
+  const [regionConfigs, setRegionConfigs] = useState<RegionConfig[]>([]);
+  const [savingRegions, setSavingRegions] = useState(false);
+  const [regionsNotice, setRegionsNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<"waitlist" | "orders" | "newsletter">("waitlist");
+  const [activeTab, setActiveTab] = useState<"waitlist" | "orders" | "newsletter" | "regions">("waitlist");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,14 +69,16 @@ export default function AdminDashboard() {
       } catch (checkErr) {
         console.warn("Overdue deadline check notice:", checkErr);
       }
-      const [fetchedOrders, fetchedNews, fetchedWaitlist] = await Promise.all([
+      const [fetchedOrders, fetchedNews, fetchedWaitlist, fetchedRegions] = await Promise.all([
         getAllOrders(),
         getAllNewsletter(),
-        getAllWaitlist()
+        getAllWaitlist(),
+        getRegionConfigs()
       ]);
       setOrders(fetchedOrders);
       setNewsletters(fetchedNews);
       setWaitlist(fetchedWaitlist);
+      setRegionConfigs(fetchedRegions);
     } catch (err: any) {
       console.error("AdminDashboard load error:", err);
       setError(err?.message || "Could not fetch data from Firestore. Check your Firestore Security Rules.");
@@ -121,6 +139,62 @@ export default function AdminDashboard() {
     } catch {
       return false;
     }
+  };
+
+  const handleRegionFieldChange = (
+    regionId: string,
+    patch: Partial<RegionConfig>
+  ) => {
+    setRegionConfigs((prev) =>
+      prev.map((r) => (r.region_id === regionId ? { ...r, ...patch } : r))
+    );
+  };
+
+  const handleAddArchiveEntry = () => {
+    const newId = `archive-${Date.now()}`;
+    const newEntry: RegionConfig = {
+      region_id: newId,
+      region_name: "New Archive Region",
+      month: 1,
+      release_date: new Date().toISOString().slice(0, 10),
+      subtitle: "Special Past Month Dispatch",
+      lore_content: "A handcrafted past-month Kokoro Letters edition available to order separately.",
+      assets_url: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=800&q=80",
+      isArchived: true,
+      archivePriceINR: 999,
+      archivePriceUSD: 15,
+      isCustomArchive: true,
+    };
+    setRegionConfigs((prev) => [...prev, newEntry]);
+  };
+
+  const handleDeleteCustomArchive = (regionId: string) => {
+    setRegionConfigs((prev) => prev.filter((r) => r.region_id !== regionId));
+  };
+
+  const handleSaveRegionConfigs = async () => {
+    setSavingRegions(true);
+    setRegionsNotice(null);
+    try {
+      const sorted = [...regionConfigs].sort((a, b) => a.month - b.month);
+      const res = await saveRegionConfigs(sorted);
+      setRegionConfigs(sorted);
+      onRegionsUpdated?.(sorted);
+      setRegionsNotice(
+        res.savedToFirestore
+          ? "Map names, monthly places, and archive settings saved to Cloud Firestore."
+          : "Saved locally in this browser (publish updated firestore.rules to sync globally)."
+      );
+      setTimeout(() => setRegionsNotice(null), 5000);
+    } catch (err: any) {
+      setRegionsNotice("Error saving region settings: " + err?.message);
+    } finally {
+      setSavingRegions(false);
+    }
+  };
+
+  const handleResetDefaultRegions = () => {
+    setRegionConfigs(getDefaultRegionConfigs());
   };
 
   // Metric Calculations
@@ -396,6 +470,16 @@ export default function AdminDashboard() {
               }`}
             >
               Newsletter Audience ({newsletters.length})
+            </button>
+            <button
+              onClick={() => setActiveTab("regions")}
+              className={`px-4 py-2 rounded-xl text-xs font-serif font-bold transition-all ${
+                activeTab === "regions"
+                  ? "bg-ghibli-green text-ghibli-green-dark shadow-xs"
+                  : "bg-white text-ghibli-sage hover:text-ghibli-green-dark border border-stone-200"
+              }`}
+            >
+              Map Places &amp; Archive ({regionConfigs.filter(r => r.isArchived).length} archived)
             </button>
           </div>
 
@@ -709,6 +793,184 @@ export default function AdminDashboard() {
                 )}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {activeTab === "regions" && !loading && (
+          <div className="p-6 space-y-5 text-left">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 pb-4">
+              <div>
+                <h3 className="font-serif font-bold text-base text-[#1b2e24]">
+                  Edit Map Place Names, Monthly Schedule &amp; Archive Mails
+                </h3>
+                <p className="text-xs text-[#547365]">
+                  Rename any region on the map, assign which month (1–12) it ships, or mark past months as <strong>Archived</strong> so visitors can order them separately.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleAddArchiveEntry}
+                  className="px-3 py-2 bg-white hover:bg-stone-50 border border-stone-300 text-[#1b2e24] rounded-xl text-xs font-serif font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Archive Mail</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetDefaultRegions}
+                  className="px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Reset Defaults
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveRegionConfigs}
+                  disabled={savingRegions}
+                  className="px-4 py-2 bg-[#1b2e24] hover:bg-stone-800 disabled:opacity-50 text-white rounded-xl text-xs font-serif font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingRegions ? "Saving..." : "Save Map & Archive"}</span>
+                </button>
+              </div>
+            </div>
+
+            {regionsNotice && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-4 py-2.5 text-xs font-medium">
+                {regionsNotice}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {regionConfigs.map((reg) => (
+                <div
+                  key={reg.region_id}
+                  className={`p-4 rounded-2xl border space-y-3 ${
+                    reg.isArchived
+                      ? "bg-[#faf6eb] border-[#eedba5]"
+                      : "bg-stone-50/60 border-stone-200"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-white border border-stone-200 text-[#547365]">
+                        {reg.isCustomArchive ? "Custom Archive" : `Map ID: ${reg.region_id}`}
+                      </span>
+                      {reg.isArchived && (
+                        <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-200 flex items-center gap-1">
+                          <Archive className="w-2.5 h-2.5" /> Archive Orderable
+                        </span>
+                      )}
+                    </div>
+                    {reg.isCustomArchive && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustomArchive(reg.region_id)}
+                        className="text-rose-600 hover:text-rose-800 p-1 cursor-pointer"
+                        title="Delete custom archive entry"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="sm:col-span-2">
+                      <label className="text-[10px] font-mono text-[#547365] block mb-0.5">
+                        Place / Edition Name
+                      </label>
+                      <input
+                        type="text"
+                        value={reg.region_name}
+                        onChange={(e) => handleRegionFieldChange(reg.region_id, { region_name: e.target.value })}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-serif font-bold text-[#1b2e24]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-[#547365] block mb-0.5">
+                        Month (1–12)
+                      </label>
+                      <select
+                        value={reg.month}
+                        onChange={(e) => handleRegionFieldChange(reg.region_id, { month: Number(e.target.value) })}
+                        className="w-full px-2 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-mono text-[#1b2e24]"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                          <option key={m} value={m}>
+                            M{String(m).padStart(2, "0")} ({getMonthName(m).slice(0, 3)})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[10px] font-mono text-[#547365] block mb-0.5">
+                        Short Subtitle / Theme
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Totoro's Camphor Forest"
+                        value={reg.subtitle || ""}
+                        onChange={(e) => handleRegionFieldChange(reg.region_id, { subtitle: e.target.value })}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs text-[#1b2e24]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-[#547365] block mb-0.5">
+                        Image URL
+                      </label>
+                      <input
+                        type="text"
+                        value={reg.assets_url}
+                        onChange={(e) => handleRegionFieldChange(reg.region_id, { assets_url: e.target.value })}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-[11px] text-[#547365]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-200/70">
+                    <label className="flex items-center gap-2 text-xs font-serif font-semibold text-[#1b2e24] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(reg.isArchived)}
+                        onChange={(e) => handleRegionFieldChange(reg.region_id, { isArchived: e.target.checked })}
+                        className="rounded border-stone-400 text-emerald-800"
+                      />
+                      <span>Show in Archive Mails (Order Separately)</span>
+                    </label>
+
+                    {reg.isArchived && (
+                      <div className="flex items-center gap-2">
+                        <label className="text-[10px] font-mono text-[#547365]">
+                          ₹
+                          <input
+                            type="number"
+                            value={reg.archivePriceINR ?? 999}
+                            onChange={(e) =>
+                              handleRegionFieldChange(reg.region_id, { archivePriceINR: Number(e.target.value) || 999 })
+                            }
+                            className="w-16 ml-1 px-1.5 py-0.5 rounded border border-stone-300 bg-white text-xs font-mono"
+                          />
+                        </label>
+                        <label className="text-[10px] font-mono text-[#547365]">
+                          $
+                          <input
+                            type="number"
+                            value={reg.archivePriceUSD ?? 15}
+                            onChange={(e) =>
+                              handleRegionFieldChange(reg.region_id, { archivePriceUSD: Number(e.target.value) || 15 })
+                            }
+                            className="w-14 ml-1 px-1.5 py-0.5 rounded border border-stone-300 bg-white text-xs font-mono"
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

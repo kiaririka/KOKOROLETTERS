@@ -48,6 +48,7 @@ import AmbientCompassBar from "./components/AmbientCompassBar.tsx";
 import PostalReceiptModal from "./components/PostalReceiptModal.tsx";
 import OrderHistoryView from "./components/OrderHistoryView.tsx";
 import MailClubProductHero from "./components/MailClubProductHero.tsx";
+import ArchiveMailsSection from "./components/ArchiveMailsSection.tsx";
 import {
   HowItWorksSection,
   CraftPromiseStrip,
@@ -56,6 +57,7 @@ import {
 } from "./components/HowItWorksAndTrust.tsx";
 
 import { submitWaitlistEmail } from "./waitlist.ts";
+import { ambientAudio } from "./ambientAudio.ts";
 import { 
   saveWaitlist, 
   saveNewsletter, 
@@ -68,7 +70,9 @@ import {
   pauseSubscription,
   updateUserAddress,
   checkAndExpireOverdueSubscriptions,
-  getAllOrders
+  getAllOrders,
+  getDefaultRegionConfigs,
+  getRegionConfigs
 } from "./firestoreService.ts";
 import { 
   INTERNATIONAL_CURRENCIES, 
@@ -76,7 +80,7 @@ import {
   detectLocalCurrency, 
   getPlanPriceString 
 } from "./currencyService.ts";
-import { Region, Subscriber, PlanTier, SubscriptionStatus, CustomerOrder } from "./types.ts";
+import { Region, RegionConfig, Subscriber, PlanTier, SubscriptionStatus, CustomerOrder } from "./types.ts";
 import { REGIONS_METADATA, LORE_DATA, getRegionMonthStatus, MonthStatus, getCurrentMonthNumber, getMonthName } from "./data/lore.ts";
 
 export const ADMIN_EMAILS = [
@@ -105,6 +109,7 @@ export default function App() {
     ADMIN_EMAILS.includes(session.email.trim().toLowerCase())
   );
   
+  const [regionConfigs, setRegionConfigs] = useState<RegionConfig[]>(() => getDefaultRegionConfigs());
   const [regions, setRegions] = useState<Region[]>([]);
   const [activeRegionId, setActiveRegionId] = useState<string | null>(null);
   const [justUnlockedRegionId, setJustUnlockedRegionId] = useState<string | null>(null);
@@ -123,6 +128,7 @@ export default function App() {
   // Modals & Drawers
   const [readingModalOpen, setReadingModalOpen] = useState(false);
   const [checkoutDrawerOpen, setCheckoutDrawerOpen] = useState(false);
+  const [selectedArchiveRegion, setSelectedArchiveRegion] = useState<RegionConfig | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [defaultCheckoutSelection, setDefaultCheckoutSelection] = useState<CheckoutSelection>("first-month");
   const [heroIntlTracked, setHeroIntlTracked] = useState(false);
@@ -211,11 +217,33 @@ export default function App() {
     fetchSession();
     fetchRegions();
     return () => {
+      ambientAudio.stop();
       if (stampTimeoutRef.current) {
         clearTimeout(stampTimeoutRef.current);
       }
     };
   }, []);
+
+  // Drive live Web Audio procedural ambient soundscape whenever user toggles sound or switches biome
+  useEffect(() => {
+    if (isAudioPlaying && ambientSound !== "none") {
+      ambientAudio.play(ambientSound);
+    } else {
+      ambientAudio.stop();
+    }
+  }, [isAudioPlaying, ambientSound]);
+
+  // Keep Regions summary list synchronized whenever Admin edits place names or adds Archive dispatches
+  useEffect(() => {
+    setRegions(
+      regionConfigs.map((cfg) => ({
+        region_id: cfg.region_id,
+        region_name: cfg.region_name,
+        lore_content: cfg.lore_content,
+        assets_url: cfg.assets_url,
+      }))
+    );
+  }, [regionConfigs]);
 
   // Fetch customer order history whenever user logs in
   const fetchCustomerOrders = async (email: string) => {
@@ -324,18 +352,17 @@ export default function App() {
 
   const fetchRegions = async () => {
     try {
-      const localRegions: Region[] = REGIONS_METADATA.map(meta => {
-        const lore = LORE_DATA[meta.region_id] || { lore_content: "", assets_url: "" };
-        return {
-          region_id: meta.region_id,
-          region_name: meta.region_name,
-          lore_content: lore.lore_content,
-          assets_url: lore.assets_url
-        };
-      });
-      setRegions(localRegions);
-      if (localRegions.length > 0) {
-        setActiveRegionId(localRegions[0].region_id);
+      const configs = await getRegionConfigs();
+      setRegionConfigs(configs);
+      const mapped: Region[] = configs.map((cfg) => ({
+        region_id: cfg.region_id,
+        region_name: cfg.region_name,
+        lore_content: cfg.lore_content,
+        assets_url: cfg.assets_url,
+      }));
+      setRegions(mapped);
+      if (mapped.length > 0) {
+        setActiveRegionId((prev) => prev || mapped[0].region_id);
       }
     } catch (err) {
       console.error("Error setting regions:", err);
@@ -552,6 +579,7 @@ export default function App() {
       setPlacedReceiptOrder(newPlacedOrder);
       setReceiptModalOpen(true);
       setCheckoutDrawerOpen(false);
+      setSelectedArchiveRegion(null);
 
       await fetchSession();
       if (data.email) {
@@ -678,14 +706,36 @@ export default function App() {
     }
   };
 
-  const activeRegion =
-    regions.find(r => r.region_id === activeRegionId) ||
-    (activeRegionId ? LORE_DATA[activeRegionId] : undefined);
-  const activeMetadata = REGIONS_METADATA.find(r => r.region_id === activeRegionId);
-  const activeRegionMonthStatus = activeMetadata ? getRegionMonthStatus(activeMetadata.month) : "past";
+  const activeRegionConfig = regionConfigs.find(r => r.region_id === activeRegionId);
+  const activeRegion: Region | undefined = activeRegionConfig
+    ? {
+        region_id: activeRegionConfig.region_id,
+        region_name: activeRegionConfig.region_name,
+        lore_content: activeRegionConfig.lore_content,
+        assets_url: activeRegionConfig.assets_url,
+      }
+    : regions.find(r => r.region_id === activeRegionId) ||
+      (activeRegionId ? LORE_DATA[activeRegionId] : undefined);
+  const activeMetadata = activeRegionConfig || REGIONS_METADATA.find(r => r.region_id === activeRegionId);
+  const activeRegionMonthStatus: MonthStatus = activeRegionConfig?.isArchived
+    ? "past"
+    : activeMetadata
+    ? getRegionMonthStatus(activeMetadata.month)
+    : "past";
   const isSubscriberActive = session?.subscriber?.subscription_status === "Active" || session?.subscriber?.subscription_status === "Renewed";
   const isSubscriberPaused = session?.subscriber?.subscription_status === "Paused";
   const isUnlocked = isSubscriberActive && (session?.unlocked_regions?.includes(activeRegionId || "") || false);
+
+  const handleOrderArchiveRegion = (reg: RegionConfig) => {
+    setSelectedArchiveRegion(reg);
+    setCheckoutDrawerOpen(true);
+  };
+
+  const handleOpenRegularCheckout = (selection?: CheckoutSelection) => {
+    setSelectedArchiveRegion(null);
+    if (selection) setDefaultCheckoutSelection(selection);
+    setCheckoutDrawerOpen(true);
+  };
 
   const handleToggleSound = () => {
     setIsAudioPlaying(prev => !prev);
@@ -856,7 +906,7 @@ export default function App() {
                 onToggleIntlTracked={setHeroIntlTracked}
                 quantity={heroQuantity}
                 onChangeQuantity={setHeroQuantity}
-                onPrimaryAction={() => setCheckoutDrawerOpen(true)}
+                onPrimaryAction={() => handleOpenRegularCheckout()}
                 onExploreJournal={() => navigateTo("journal", { journalView: "map" })}
                 onOpenArchive={() => navigateTo("newsletter")}
                 onOpenStampBook={() => navigateTo("journal", { journalView: "stampbook" })}
@@ -864,10 +914,10 @@ export default function App() {
                 onSelectRegionOnMap={(regionId) => navigateTo("journal", { journalView: "map", regionId })}
                 onOpenPayment={(dest) => {
                   setPlanDestination(dest);
-                  setDefaultCheckoutSelection("first-month");
-                  setCheckoutDrawerOpen(true);
+                  handleOpenRegularCheckout("first-month");
                 }}
                 ctaAnchorRef={heroCtaAnchorRef}
+                regionConfigs={regionConfigs}
               />
 
               {/* 2. Full-Width Sage "How It Works" 3-Step Timeline */}
@@ -1022,6 +1072,8 @@ export default function App() {
                         justUnlockedRegionId={justUnlockedRegionId}
                         onSelectRegion={handleSelectRegion}
                         regionsList={regions}
+                        regionConfigs={regionConfigs}
+                        onOrderArchiveRegion={handleOrderArchiveRegion}
                       />
                     </div>
                   </div>
@@ -1082,6 +1134,17 @@ export default function App() {
                               <span>Read Letter in Parchment Reader</span>
                             </button>
 
+                            {/* Archive Standalone Order CTA when region is archived */}
+                            {activeRegionConfig?.isArchived && (
+                              <button
+                                onClick={() => handleOrderArchiveRegion(activeRegionConfig)}
+                                className="w-full py-2.5 bg-[#46667c] hover:bg-[#385366] text-white rounded-xl text-xs font-serif font-bold transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                              >
+                                <Package className="w-3.5 h-3.5" />
+                                <span>Order This Past Month Mail Separately</span>
+                              </button>
+                            )}
+
                             {/* Unlock or Stamp Action */}
                             {!isUnlocked && isSubscriberActive ? (
                               <button
@@ -1093,11 +1156,7 @@ export default function App() {
                               </button>
                             ) : !isUnlocked ? (
                               <button
-                                onClick={() => {
-                                  setPlanDestination("India");
-                                  setDefaultCheckoutSelection("first-month");
-                                  setCheckoutDrawerOpen(true);
-                                }}
+                                onClick={() => handleOpenRegularCheckout("first-month")}
                                 className="w-full py-2.5 bg-[#1b2e24] hover:bg-stone-800 text-white rounded-xl text-xs font-serif font-bold transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
                               >
                                 <CreditCard className="w-3.5 h-3.5" />
@@ -1143,10 +1202,8 @@ export default function App() {
                     setJournalSubView("map");
                   }}
                   isSubscriber={isSubscriberActive}
-                  onOpenStore={() => {
-                    setDefaultCheckoutSelection("first-month");
-                    setCheckoutDrawerOpen(true);
-                  }}
+                  onOpenStore={() => handleOpenRegularCheckout("first-month")}
+                  regionConfigs={regionConfigs}
                 />
               )}
             </motion.div>
@@ -1259,7 +1316,7 @@ export default function App() {
           )}
 
           {/* ======================================================== */}
-          {/* SCREEN 4: WHISPERS & ARCHIVE (Postcards, Craft & Samples)*/}
+          {/* SCREEN 4: ARCHIVE MONTH MAILS & WHISPERS                 */}
           {/* ======================================================== */}
           {activeTab === "newsletter" && (
             <motion.div
@@ -1270,6 +1327,17 @@ export default function App() {
               transition={{ duration: 0.25 }}
               className="space-y-12"
             >
+              <ArchiveMailsSection
+                regionConfigs={regionConfigs}
+                destination={planDestination}
+                selectedCurrency={selectedCurrency}
+                onOrderArchive={handleOrderArchiveRegion}
+                onPreviewLore={(reg) => {
+                  setActiveRegionId(reg.region_id);
+                  setReadingModalOpen(true);
+                }}
+                onJoinMonth1={() => handleOpenRegularCheckout("first-month")}
+              />
               <PostcardWhispers
                 onSubscribeEmail={async (em) => {
                   try {
@@ -1284,7 +1352,7 @@ export default function App() {
               <TactileUnboxingTray />
               <MonthlyLetterShowcase
                 isSubscriber={isSubscriberActive}
-                onSubscribe={() => setCheckoutDrawerOpen(true)}
+                onSubscribe={() => handleOpenRegularCheckout("first-month")}
               />
               <FaqSection />
             </motion.div>
@@ -1300,7 +1368,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
             >
-              <AdminDashboard />
+              <AdminDashboard onRegionsUpdated={setRegionConfigs} />
             </motion.div>
           )}
 
@@ -1330,7 +1398,7 @@ export default function App() {
               <button onClick={() => navigateTo("journey")} className="text-left hover:text-[#1b2e24] cursor-pointer">Mail Club (Home)</button>
               <button onClick={() => navigateTo("journal", { journalView: "map" })} className="text-left hover:text-[#1b2e24] cursor-pointer">12-Region Japan Map</button>
               <button onClick={() => navigateTo("journal", { journalView: "stampbook" })} className="text-left hover:text-[#1b2e24] cursor-pointer">Goshuincho Stamp Book</button>
-              <button onClick={() => navigateTo("newsletter")} className="text-left hover:text-[#1b2e24] cursor-pointer">Letter Archive &amp; Whispers</button>
+              <button onClick={() => navigateTo("newsletter")} className="text-left hover:text-[#1b2e24] cursor-pointer">Archive Month Mails &amp; Whispers</button>
             </div>
           </div>
 
@@ -1450,7 +1518,7 @@ export default function App() {
                     { label: "Mail Club (Home)", icon: <Compass className="w-4 h-4" />, active: activeTab === "journey", action: () => navigateTo("journey") },
                     { label: "12-Region Japan Map", icon: <MapPin className="w-4 h-4" />, active: activeTab === "journal" && journalSubView === "map", action: () => navigateTo("journal", { journalView: "map" }) },
                     { label: "Goshuincho Stamp Book", icon: <Award className="w-4 h-4" />, active: activeTab === "journal" && journalSubView === "stampbook", action: () => navigateTo("journal", { journalView: "stampbook" }) },
-                    { label: "Letter Archive & Whispers", icon: <Mail className="w-4 h-4" />, active: activeTab === "newsletter", action: () => navigateTo("newsletter") },
+                    { label: "Archive Month Mails & Whispers", icon: <Mail className="w-4 h-4" />, active: activeTab === "newsletter", action: () => navigateTo("newsletter") },
                     { label: "My Dispatches & Orders", icon: <Package className="w-4 h-4" />, active: activeTab === "orders", action: () => navigateTo("orders") },
                     { label: "Shipping & Terms", icon: <ShieldCheck className="w-4 h-4" />, active: false, action: () => { setMobileMenuOpen(false); setTermsModalOpen(true); } },
                     ...(isAdmin ? [{ label: "Admin Sanctuary Ledger", icon: <Settings className="w-4 h-4" />, active: activeTab === "admin", action: () => navigateTo("admin") }] : []),
@@ -1555,8 +1623,7 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    setDefaultCheckoutSelection("first-month");
-                    setCheckoutDrawerOpen(true);
+                    handleOpenRegularCheckout("first-month");
                   }}
                   className="w-full py-2.5 bg-[#46667c] hover:bg-[#385366] text-white rounded-xl text-xs font-serif font-bold transition-colors cursor-pointer"
                 >
@@ -1585,7 +1652,10 @@ export default function App() {
       {/* 1. Slide-Over Checkout & Waitlist Drawer */}
       <CheckoutDrawer
         isOpen={checkoutDrawerOpen}
-        onClose={() => setCheckoutDrawerOpen(false)}
+        onClose={() => {
+          setCheckoutDrawerOpen(false);
+          setSelectedArchiveRegion(null);
+        }}
         defaultDestination={planDestination}
         defaultSelection={defaultCheckoutSelection}
         defaultIntlTracked={heroIntlTracked}
@@ -1596,6 +1666,8 @@ export default function App() {
         existingEmail={session?.email || ""}
         existingAddress={session?.subscriber?.shipping_address || ""}
         onOpenTerms={() => setTermsModalOpen(true)}
+        archiveRegion={selectedArchiveRegion}
+        onClearArchiveRegion={() => setSelectedArchiveRegion(null)}
       />
 
       {/* Sticky Bottom Buy Bar (Myth Bridger style, shown mid-scroll on Mail Club home) */}
@@ -1606,7 +1678,7 @@ export default function App() {
         strikeLabel={heroPriceSummary.strike}
         quantity={heroQuantity}
         onChangeQuantity={setHeroQuantity}
-        onPrimaryAction={() => setCheckoutDrawerOpen(true)}
+        onPrimaryAction={() => handleOpenRegularCheckout()}
       />
 
       {/* 3. Confirmation / Postal Manifest Modal */}

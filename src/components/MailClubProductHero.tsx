@@ -24,8 +24,10 @@ import {
 import { CheckoutSelection } from "./CheckoutDrawer.tsx";
 import japanMapImg from "../assets/japan_parchment_map.jpg";
 import { REGIONS_METADATA } from "../data/lore.ts";
+import { RegionConfig } from "../types.ts";
 
 interface MailClubProductHeroProps {
+  regionConfigs?: RegionConfig[];
   destination: "India" | "International";
   onToggleDestination: (dest: "India" | "International") => void;
   selectedCurrency: SupportedCurrency;
@@ -84,6 +86,7 @@ const REGION_BOUNDARY_PATHS = [
 ];
 
 export default function MailClubProductHero({
+  regionConfigs,
   destination,
   onToggleDestination,
   selectedCurrency,
@@ -350,7 +353,10 @@ export default function MailClubProductHero({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 my-auto py-2">
-                  {REGIONS_METADATA.map((reg) => (
+                  {(regionConfigs && regionConfigs.length > 0
+                    ? [...regionConfigs].filter((r) => !r.isCustomArchive).sort((a, b) => a.month - b.month)
+                    : REGIONS_METADATA
+                  ).map((reg) => (
                     <button
                       type="button"
                       key={reg.region_id}

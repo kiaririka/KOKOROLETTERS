@@ -2,8 +2,10 @@ import React from "react";
 import { motion } from "motion/react";
 import { Lock, Unlock, Clock, Award } from "lucide-react";
 import { REGIONS_METADATA } from "../data/lore.ts";
+import { RegionConfig } from "../types.ts";
 
 interface GoshuinchoStampBookProps {
+  regionConfigs?: RegionConfig[];
   unlockedRegionIds: string[];
   justUnlockedRegionId?: string | null;
   onSelectRegion: (id: string) => void;
@@ -12,13 +14,18 @@ interface GoshuinchoStampBookProps {
 }
 
 export default function GoshuinchoStampBook({
+  regionConfigs,
   unlockedRegionIds,
   justUnlockedRegionId,
   onSelectRegion,
   isSubscriber,
   onOpenStore,
 }: GoshuinchoStampBookProps) {
-  const total = REGIONS_METADATA.length;
+  const displayRegions =
+    regionConfigs && regionConfigs.length > 0
+      ? [...regionConfigs].filter((r) => !r.isCustomArchive).sort((a, b) => a.month - b.month)
+      : REGIONS_METADATA;
+  const total = displayRegions.length;
   const count = unlockedRegionIds.length;
   const percentage = Math.round((count / total) * 100);
 
@@ -66,7 +73,7 @@ export default function GoshuinchoStampBook({
 
       {/* 12-Slot Stamp Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-        {REGIONS_METADATA.map((meta, idx) => {
+        {displayRegions.map((meta, idx) => {
           const isUnlocked = unlockedRegionIds.includes(meta.region_id);
           const isJustUnlocked = justUnlockedRegionId === meta.region_id;
           const isFuture = new Date(meta.release_date) > new Date("2026-07-04");

@@ -26,6 +26,20 @@ export interface Region {
   assets_url: string;
 }
 
+export interface RegionConfig {
+  region_id: string;
+  region_name: string;
+  month: number; // 1-12
+  release_date: string;
+  subtitle?: string;
+  lore_content: string;
+  assets_url: string;
+  isArchived?: boolean;
+  archivePriceINR?: number;
+  archivePriceUSD?: number;
+  isCustomArchive?: boolean;
+}
+
 export interface AccessLog {
   id?: string;
   email: string;

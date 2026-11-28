@@ -10,6 +10,7 @@ import {
   ChevronLeft, ChevronRight, Compass, X
 } from "lucide-react";
 import { REGIONS_METADATA, getRegionMonthStatus, getMonthName, getCurrentMonthNumber } from "../data/lore.ts";
+import { RegionConfig } from "../types.ts";
 import japanMapImg from "../assets/japan_parchment_map.jpg";
 
 interface JapanMapProps {
@@ -19,6 +20,8 @@ interface JapanMapProps {
   justUnlockedRegionId?: string | null;
   onSelectRegion: (id: string, navigate?: boolean) => void;
   regionsList: Array<{ region_id: string; region_name: string }>;
+  regionConfigs?: RegionConfig[];
+  onOrderArchiveRegion?: (region: RegionConfig) => void;
 }
 
 // Accurate geographic pin coordinates (x%, y%) aligned with the hand-painted 16:9 Japanese map
@@ -60,8 +63,21 @@ export default function JapanMap({
   justUnlockedRegionId,
   onSelectRegion,
   regionsList = [],
+  regionConfigs = [],
+  onOrderArchiveRegion,
   isSubscriber = false
 }: JapanMapProps) {
+  const effectiveMetaList =
+    regionConfigs && regionConfigs.length > 0
+      ? [...regionConfigs].filter((r) => !r.isCustomArchive).sort((a, b) => a.month - b.month)
+      : REGIONS_METADATA.map((m) => ({ ...m, isArchived: false, lore_content: "", assets_url: "" } as RegionConfig));
+
+  const getRegionMeta = (id: string) =>
+    effectiveMetaList.find((m) => m.region_id === id) ||
+    REGIONS_METADATA.find((m) => m.region_id === id);
+
+  const getRegionDisplayName = (id: string, fallback: string) =>
+    getRegionMeta(id)?.region_name || regionsList.find((r) => r.region_id === id)?.region_name || fallback;
   const currentCalMonth = getCurrentMonthNumber();
   const [trackerIndex, setTrackerIndex] = useState(() => Math.max(0, currentCalMonth - 1));
   const [hoveredRegion, setHoveredRegion] = useState<string | null>(null);
@@ -266,10 +282,12 @@ export default function JapanMap({
           const isUnlocked = (unlockedRegions || []).includes(pin.id);
           const isActive = activeRegionId === pin.id || pinnedRegion === pin.id;
           const isHovered = hoveredRegion === pin.id;
-          const meta = REGIONS_METADATA.find(m => m.region_id === pin.id);
+          const meta = getRegionMeta(pin.id);
+          const displayName = getRegionDisplayName(pin.id, pin.name);
           const monthStatus = meta ? getRegionMonthStatus(meta.month) : "past";
-          const isCurrent = monthStatus === "current";
-          const isPast = monthStatus === "past";
+          const isArchived = Boolean((meta as RegionConfig | undefined)?.isArchived);
+          const isCurrent = !isArchived && monthStatus === "current";
+          const isPast = isArchived || monthStatus === "past";
 
           return (
             <div
@@ -284,7 +302,7 @@ export default function JapanMap({
                 className={`group relative flex flex-col items-center cursor-pointer transition-transform duration-200 focus:outline-none ${
                   isHovered || isActive ? "scale-125 z-30" : "scale-100 hover:scale-115"
                 }`}
-                aria-label={`Select ${pin.name}`}
+                aria-label={`Select ${displayName}`}
               >
                 {/* Active/Current Pulsing Aura */}
                 {(isActive || (isCurrent && !hoveredRegion && !pinnedRegion)) && (
@@ -323,12 +341,14 @@ export default function JapanMap({
         <AnimatePresence>
           {activeDisplayPin && (() => {
             const isUnlocked = (unlockedRegions || []).includes(activeDisplayPin.id);
-            const meta = REGIONS_METADATA.find(m => m.region_id === activeDisplayPin.id);
+            const meta = getRegionMeta(activeDisplayPin.id);
+            const displayName = getRegionDisplayName(activeDisplayPin.id, activeDisplayPin.name);
+            const isExplicitArchive = Boolean((meta as RegionConfig | undefined)?.isArchived);
             const monthStatus = meta ? getRegionMonthStatus(meta.month) : "past";
             const monthName = meta ? getMonthName(meta.month) : "";
-            const isPast = monthStatus === "past";
-            const isCurrent = monthStatus === "current";
-            const isFuture = monthStatus === "future";
+            const isPast = isExplicitArchive || monthStatus === "past";
+            const isCurrent = !isExplicitArchive && monthStatus === "current";
+            const isFuture = !isExplicitArchive && monthStatus === "future";
 
             // Pins in the northern/upper half (Hokkaido, Tohoku) show popup BELOW the pin (isTopArea = true)
             // Pins in the southern/central half show popup ABOVE the pin (isTopArea = false)
@@ -410,7 +430,7 @@ export default function JapanMap({
                       </div>
 
                       <h4 className="font-serif font-bold text-[#1b2e24] text-base leading-tight tracking-wide">
-                        {activeDisplayPin.name}
+                        {displayName}
                       </h4>
                     </div>
 
@@ -454,22 +474,32 @@ export default function JapanMap({
                         : "text-stone-700 bg-stone-100 border-stone-200"
                     }`}>
                       {isUnlocked 
-                        ? `${activeDisplayPin.name} | Unlocked in Journal` 
+                        ? `${displayName} | Unlocked in Journal` 
                         : isCurrent 
-                        ? `${activeDisplayPin.name} | Subscribe to Unlock` 
+                        ? `${displayName} | Subscribe to Unlock` 
+                        : isExplicitArchive
+                        ? `${displayName} | Archive Mail (Order Separately)`
                         : isPast
-                        ? `${activeDisplayPin.name} | Archived Dispatch (Locked)`
-                        : `${activeDisplayPin.name} | Coming Soon (Locked)`}
+                        ? `${displayName} | Archived Dispatch`
+                        : `${displayName} | Coming Soon (Locked)`}
                     </div>
 
-                    {/* Action Button: Explicit Navigation only when user chooses to take action */}
+                    {/* Action Button: Explicit Navigation or Order Archive Separately */}
                     <button 
-                      onClick={() => onSelectRegion(activeDisplayPin.id, true)}
+                      onClick={() => {
+                        if (!isUnlocked && isExplicitArchive && onOrderArchiveRegion && meta) {
+                          onOrderArchiveRegion(meta as RegionConfig);
+                        } else {
+                          onSelectRegion(activeDisplayPin.id, true);
+                        }
+                      }}
                       className={`text-xs font-serif font-bold py-2 px-4 rounded-xl w-full shadow-2xs transition-all cursor-pointer hover:scale-[1.01] active:scale-95 ${
                         isUnlocked
                           ? "bg-[#527e69] hover:bg-[#3d604f] text-white"
                           : isCurrent
                           ? "bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold shadow-amber-500/20"
+                          : isExplicitArchive
+                          ? "bg-[#1b2e24] hover:bg-stone-800 text-white"
                           : isPast
                           ? "bg-[#e8decb] hover:bg-[#ded1bc] text-[#3d5a49] border border-[#dcd3b9]"
                           : "bg-stone-200 hover:bg-stone-300 text-stone-600"
@@ -479,6 +509,8 @@ export default function JapanMap({
                         ? "View Region Letters →" 
                         : isCurrent 
                         ? (isSubscriber ? "Stamp Journal" : "Subscribe to Unlock →") 
+                        : isExplicitArchive
+                        ? "Order Archive Mail Separately →"
                         : isPast
                         ? "Archived Dispatch"
                         : "Coming Soon"}
@@ -500,17 +532,19 @@ export default function JapanMap({
 
       {/* Grid of Regions Covering the Full Map Area (Generous spacing, responsive columns, zero text cutoff) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-2.5 pt-2">
-        {regionsList.map((r) => {
+        {effectiveMetaList.map((r) => {
           const isUnlocked = (unlockedRegions || []).includes(r.region_id);
           const isActive = activeRegionId === r.region_id || pinnedRegion === r.region_id;
-          const meta = REGIONS_METADATA.find(m => m.region_id === r.region_id);
-          const monthStatus = meta ? getRegionMonthStatus(meta.month) : "past";
-          const monthName = meta ? getMonthName(meta.month) : "";
+          const monthStatus = getRegionMonthStatus(r.month);
+          const monthName = getMonthName(r.month);
+          const isExplicitArchive = Boolean((r as RegionConfig).isArchived);
 
-          const isCurrent = monthStatus === "current";
-          const isPast = monthStatus === "past";
+          const isCurrent = !isExplicitArchive && monthStatus === "current";
+          const isPast = isExplicitArchive || monthStatus === "past";
 
-          const subLabel = isCurrent 
+          const subLabel = isExplicitArchive
+            ? `${monthName.slice(0, 3)} • Archive Order`
+            : isCurrent 
             ? `${monthName.slice(0, 3)} • Active Dispatch` 
             : isPast 
             ? `${monthName.slice(0, 3)} • Past Archive` 
@@ -566,17 +600,18 @@ export default function JapanMap({
 
       {/* Live Mail Dispatch Tracker Carousel (Matching Full Width) */}
       {(() => {
-        const selectedMeta = REGIONS_METADATA[trackerIndex] || REGIONS_METADATA[0];
+        const selectedMeta = effectiveMetaList[trackerIndex] || effectiveMetaList[0];
         const monthNum = selectedMeta.month;
         const monthStatus = getRegionMonthStatus(monthNum);
         const monthName = getMonthName(monthNum);
-        const isCurrent = monthStatus === "current";
-        const isPast = monthStatus === "past";
+        const isExplicitArchive = Boolean((selectedMeta as RegionConfig).isArchived);
+        const isCurrent = !isExplicitArchive && monthStatus === "current";
+        const isPast = isExplicitArchive || monthStatus === "past";
         const isSelectedActive = activeRegionId === selectedMeta.region_id || pinnedRegion === selectedMeta.region_id;
 
         const handleTrackerChange = (newIndex: number) => {
           setTrackerIndex(newIndex);
-          const targetMeta = REGIONS_METADATA[newIndex];
+          const targetMeta = effectiveMetaList[newIndex];
           if (targetMeta) {
             setPinnedRegion(targetMeta.region_id);
             onSelectRegion(targetMeta.region_id, false);
@@ -703,7 +738,7 @@ export default function JapanMap({
 
             {/* Carousel Dots Indicator */}
             <div className="flex items-center justify-center gap-1.5 pt-1">
-              {REGIONS_METADATA.map((m, idx) => {
+              {effectiveMetaList.map((m, idx) => {
                 const isCur = m.month === currentCalMonth;
                 const isSelected = idx === trackerIndex;
                 return (

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, CreditCard, ShieldCheck, RefreshCw, ArrowRight, Package, Sparkles } from "lucide-react";
-import { SupportedCurrency, getPlanPriceString, getTrackedUpgradePriceString } from "../currencyService.ts";
+import { SupportedCurrency, INTERNATIONAL_CURRENCIES, getPlanPriceString, getTrackedUpgradePriceString } from "../currencyService.ts";
 import { CartItem } from "./CartDrawer.tsx";
 import { formatProductPrice } from "../data/storeProducts.ts";
+import { RegionConfig } from "../types.ts";
 
 export type CheckoutSelection = "first-month" | "year-bundle" | "waitlist";
 
@@ -14,6 +15,8 @@ interface CheckoutDrawerProps {
   defaultSelection?: CheckoutSelection;
   defaultIntlTracked?: boolean;
   defaultQuantity?: number;
+  archiveRegion?: RegionConfig | null;
+  onClearArchiveRegion?: () => void;
   selectedCurrency: SupportedCurrency;
   cartItems?: CartItem[];
   onSubmit: (data: {
@@ -49,6 +52,8 @@ export default function CheckoutDrawer({
   defaultSelection = "first-month",
   defaultIntlTracked = false,
   defaultQuantity = 1,
+  archiveRegion = null,
+  onClearArchiveRegion,
   selectedCurrency,
   cartItems = [],
   onSubmit,
@@ -84,9 +89,20 @@ export default function CheckoutDrawer({
   if (!isOpen) return null;
 
   const hasCart = cartItems.length > 0;
-  const isWaitlist = selection === "waitlist";
+  const isArchiveOrder = Boolean(archiveRegion) && !hasCart;
+  const isWaitlist = !isArchiveOrder && selection === "waitlist";
   const effectiveTier: "Standard" | "Bundle" =
     selection === "year-bundle" ? "Bundle" : selection === "first-month" ? "Standard" : waitlistPlanPref;
+
+  const formatArchivePrice = (reg: RegionConfig) => {
+    if (destination === "India") {
+      return `₹${(reg.archivePriceINR ?? 999).toLocaleString("en-IN")}`;
+    }
+    const intlCode = selectedCurrency === "INR" ? "USD" : selectedCurrency;
+    const curr = INTERNATIONAL_CURRENCIES[intlCode] || INTERNATIONAL_CURRENCIES.USD;
+    const ratio = (curr.standardMonthly || 12) / 12;
+    return `${curr.symbol}${Math.round((reg.archivePriceUSD ?? 15) * ratio).toLocaleString()}`;
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,7 +121,17 @@ export default function CheckoutDrawer({
       return;
     }
 
-    const compiledItems = hasCart
+    const compiledItems = isArchiveOrder && archiveRegion
+      ? [
+          {
+            productId: `archive-${archiveRegion.region_id}`,
+            name: `Archive Mail: ${archiveRegion.region_name} (Month ${archiveRegion.month})`,
+            quantity: 1,
+            priceFormatted: formatArchivePrice(archiveRegion),
+            isSubscription: false,
+          },
+        ]
+      : hasCart
       ? cartItems.map((ci) => ({
           productId: ci.product.id,
           name: ci.product.name,
@@ -146,9 +172,12 @@ export default function CheckoutDrawer({
       optInNewsletter,
       acceptTerms,
       items: compiledItems,
-      totalFormatted: hasCart
-        ? `${cartItems.length} treasures`
-        : getPlanPriceString(destination, effectiveTier, selectedCurrency),
+      totalFormatted:
+        isArchiveOrder && archiveRegion
+          ? formatArchivePrice(archiveRegion)
+          : hasCart
+          ? `${cartItems.length} treasures`
+          : getPlanPriceString(destination, effectiveTier, selectedCurrency),
     });
   };
 
@@ -175,7 +204,9 @@ export default function CheckoutDrawer({
                 {isWaitlist ? "🌿 Free Waitlist" : "🌿 Kokoro Postal Passage"}
               </span>
               <h3 className="font-serif font-bold text-xl text-[#1b2e24] mt-1">
-                {isWaitlist
+                {isArchiveOrder && archiveRegion
+                  ? `Order Archive: ${archiveRegion.region_name}`
+                  : isWaitlist
                   ? "Join the Waitlist (No Charge)"
                   : hasCart
                   ? "Seal & Dispatch Your Satchel"
@@ -200,8 +231,33 @@ export default function CheckoutDrawer({
               </div>
             )}
 
-            {/* Path Selector: First Month / Whole Year Bundle / Just Waitlist */}
-            {hasCart ? (
+            {/* Path Selector: Archive Single Order / First Month / Whole Year Bundle / Just Waitlist */}
+            {isArchiveOrder && archiveRegion ? (
+              <div className="bg-white p-4 rounded-2xl border border-[#eedba5] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-mono uppercase text-[#547365] block">
+                      One-Time Archive Mail • Month {String(archiveRegion.month).padStart(2, "0")}
+                    </span>
+                    <h4 className="font-serif font-bold text-base text-[#1b2e24]">
+                      {archiveRegion.region_name}
+                    </h4>
+                  </div>
+                  <span className="font-serif font-bold text-base text-emerald-900">
+                    {formatArchivePrice(archiveRegion)}
+                  </span>
+                </div>
+                {onClearArchiveRegion && (
+                  <button
+                    type="button"
+                    onClick={onClearArchiveRegion}
+                    className="text-[11px] font-serif text-[#547365] hover:text-[#1b2e24] underline cursor-pointer"
+                  >
+                    Or switch to Monthly / Year Bundle / Waitlist →
+                  </button>
+                )}
+              </div>
+            ) : hasCart ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#1b2e24]">
@@ -579,7 +635,9 @@ export default function CheckoutDrawer({
                 ) : (
                   <>
                     <span>
-                      {hasCart
+                      {isArchiveOrder && archiveRegion
+                        ? `Order Archive Mail (${formatArchivePrice(archiveRegion)})`
+                        : hasCart
                         ? `Confirm Order (${gateway === "razorpay" ? "Razorpay" : "PayPal"})`
                         : selection === "year-bundle"
                         ? `Confirm Year Bundle (${bundlePrice})`
