@@ -12,6 +12,8 @@ interface CheckoutDrawerProps {
   onClose: () => void;
   defaultDestination: "India" | "International";
   defaultSelection?: CheckoutSelection;
+  defaultIntlTracked?: boolean;
+  defaultQuantity?: number;
   selectedCurrency: SupportedCurrency;
   cartItems?: CartItem[];
   onSubmit: (data: {
@@ -45,6 +47,8 @@ export default function CheckoutDrawer({
   onClose,
   defaultDestination,
   defaultSelection = "first-month",
+  defaultIntlTracked = false,
+  defaultQuantity = 1,
   selectedCurrency,
   cartItems = [],
   onSubmit,
@@ -56,7 +60,7 @@ export default function CheckoutDrawer({
   const [destination, setDestination] = useState<"India" | "International">(defaultDestination);
   const [selection, setSelection] = useState<CheckoutSelection>(defaultSelection);
   const [waitlistPlanPref, setWaitlistPlanPref] = useState<"Standard" | "Bundle">("Standard");
-  const [intlTracked, setIntlTracked] = useState(false);
+  const [intlTracked, setIntlTracked] = useState(defaultIntlTracked);
   const [recipientName, setRecipientName] = useState("");
   const [email, setEmail] = useState(existingEmail);
   const [addressOrCity, setAddressOrCity] = useState(existingAddress);
@@ -70,12 +74,12 @@ export default function CheckoutDrawer({
       setDestination(defaultDestination);
       setSelection(defaultSelection);
       setGateway(defaultDestination === "India" ? "razorpay" : "paypal");
-      setIntlTracked(false);
+      setIntlTracked(defaultIntlTracked);
       if (existingEmail) setEmail(existingEmail);
       if (existingAddress) setAddressOrCity(existingAddress);
       setFormError("");
     }
-  }, [isOpen, defaultDestination, defaultSelection, existingEmail, existingAddress]);
+  }, [isOpen, defaultDestination, defaultSelection, defaultIntlTracked, existingEmail, existingAddress]);
 
   if (!isOpen) return null;
 
@@ -116,7 +120,7 @@ export default function CheckoutDrawer({
               effectiveTier === "Bundle"
                 ? "12-Moon Whole Year Bundle"
                 : "First Month Passage (incl. Month 1 Map)",
-            quantity: 1,
+            quantity: isWaitlist ? 1 : Math.max(1, defaultQuantity),
             priceFormatted: getPlanPriceString(destination, effectiveTier, selectedCurrency),
             isSubscription: true,
           },

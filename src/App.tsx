@@ -48,6 +48,13 @@ import StoreFront from "./components/StoreFront.tsx";
 import CartDrawer, { CartItem } from "./components/CartDrawer.tsx";
 import PostalReceiptModal from "./components/PostalReceiptModal.tsx";
 import OrderHistoryView from "./components/OrderHistoryView.tsx";
+import MailClubProductHero from "./components/MailClubProductHero.tsx";
+import {
+  HowItWorksSection,
+  CraftPromiseStrip,
+  MeadowNewsletterBand,
+  StickyBottomCtaBar,
+} from "./components/HowItWorksAndTrust.tsx";
 
 import { submitWaitlistEmail } from "./waitlist.ts";
 import { 
@@ -133,8 +140,13 @@ export default function App() {
   const [readingModalOpen, setReadingModalOpen] = useState(false);
   const [checkoutDrawerOpen, setCheckoutDrawerOpen] = useState(false);
   const [defaultCheckoutSelection, setDefaultCheckoutSelection] = useState<CheckoutSelection>("first-month");
+  const [heroIntlTracked, setHeroIntlTracked] = useState(false);
+  const [heroQuantity, setHeroQuantity] = useState(1);
+  const [showStickyCta, setShowStickyCta] = useState(false);
   const [lastSubmissionMode, setLastSubmissionMode] = useState<"purchase" | "waitlist">("purchase");
   const [alreadyOnWaitlist, setAlreadyOnWaitlist] = useState(false);
+  const heroCtaAnchorRef = useRef<HTMLDivElement | null>(null);
+  const footerRef = useRef<HTMLElement | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [termsModalOpen, setTermsModalOpen] = useState(false);
   const [isSubmittingCheckout, setIsSubmittingCheckout] = useState(false);
@@ -184,6 +196,28 @@ export default function App() {
       console.warn("Failed to save cart to localStorage", e);
     }
   }, [cartItems]);
+
+  // Show Sticky Bottom CTA Bar when scrolled past hero Buy Box CTA and before footer
+  useEffect(() => {
+    if (activeTab !== "journey") {
+      setShowStickyCta(false);
+      return;
+    }
+
+    const handleScroll = () => {
+      const ctaEl = heroCtaAnchorRef.current;
+      const footerEl = footerRef.current;
+      if (!ctaEl) return;
+      const ctaRect = ctaEl.getBoundingClientRect();
+      const passedHeroCta = ctaRect.bottom < 0;
+      const nearFooter = footerEl ? footerEl.getBoundingClientRect().top < window.innerHeight + 40 : false;
+      setShowStickyCta(passedHeroCta && !nearFooter);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [activeTab]);
 
   // Auto-detect visitor's local currency
   useEffect(() => {
@@ -722,6 +756,35 @@ export default function App() {
     setIsAudioPlaying(prev => !prev);
   };
 
+  const getHeroSummaryPrice = () => {
+    if (defaultCheckoutSelection === "waitlist") {
+      return { main: "Free", strike: null as string | null };
+    }
+    if (planDestination === "India") {
+      if (defaultCheckoutSelection === "year-bundle") {
+        return {
+          main: `₹${(8990 * heroQuantity).toLocaleString("en-IN")}`,
+          strike: `₹${(899 * 12 * heroQuantity).toLocaleString("en-IN")}`,
+        };
+      }
+      return { main: `₹${(899 * heroQuantity).toLocaleString("en-IN")}`, strike: null };
+    }
+    const intlCode = selectedCurrency === "INR" ? "USD" : selectedCurrency;
+    const curr = INTERNATIONAL_CURRENCIES[intlCode] || INTERNATIONAL_CURRENCIES.USD;
+    const trackedFee = Math.round(6 * ((curr.standardMonthly || 12) / 12));
+    if (defaultCheckoutSelection === "year-bundle") {
+      const base = curr.bundleYearly + (heroIntlTracked ? trackedFee * 12 : 0);
+      const fullYear = (curr.standardMonthly + (heroIntlTracked ? trackedFee : 0)) * 12;
+      return {
+        main: `${curr.symbol}${(base * heroQuantity).toLocaleString()}`,
+        strike: `${curr.symbol}${(fullYear * heroQuantity).toLocaleString()}`,
+      };
+    }
+    const base = curr.standardMonthly + (heroIntlTracked ? trackedFee : 0);
+    return { main: `${curr.symbol}${(base * heroQuantity).toLocaleString()}`, strike: null };
+  };
+  const heroPriceSummary = getHeroSummaryPrice();
+
   const handleSelectRegion = async (id: string) => {
     const metadata = REGIONS_METADATA.find(r => r.region_id === id);
     if (!metadata) return;
@@ -853,55 +916,34 @@ export default function App() {
               transition={{ duration: 0.25 }}
               className="space-y-16"
             >
-              {/* Spacious, Calming Hero Banner */}
-              <div className="relative rounded-3xl bg-[#faf6eb] border-2 border-[#dcd3b9] p-8 md:p-16 text-center space-y-6 overflow-hidden vintage-shadow">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,#eedba530,#0000_60%)] pointer-events-none" />
-                
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-[#eedba5] text-[11px] font-mono text-[#547365]">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-700" />
-                  <span>Founding Batch 01 • Month 1, Year Bundle &amp; Waitlist Open</span>
-                </div>
+              {/* Myth Bridger-Inspired 2-Column Product Hero & Buy Box */}
+              <MailClubProductHero
+                destination={planDestination}
+                onToggleDestination={setPlanDestination}
+                selectedCurrency={selectedCurrency}
+                selection={defaultCheckoutSelection}
+                onChangeSelection={setDefaultCheckoutSelection}
+                intlTracked={heroIntlTracked}
+                onToggleIntlTracked={setHeroIntlTracked}
+                quantity={heroQuantity}
+                onChangeQuantity={setHeroQuantity}
+                onPrimaryAction={() => setCheckoutDrawerOpen(true)}
+                onExploreJournal={() => {
+                  setActiveTab("journal");
+                  setTimeout(() => {
+                    document.getElementById("interactive-japan-map")?.scrollIntoView({ behavior: "smooth" });
+                  }, 100);
+                }}
+                ctaAnchorRef={heroCtaAnchorRef}
+              />
 
-                <h1 className="text-3xl md:text-5xl lg:text-6xl font-serif font-bold text-[#1b2e24] max-w-3xl mx-auto leading-tight">
-                  Step through the meadow into the spirit world
-                </h1>
-
-                <p className="text-sm md:text-base text-[#547365] max-w-2xl mx-auto leading-relaxed">
-                  Monthly wax-sealed art &amp; lore letters from Japan’s Ghibli-inspired landscapes &mdash; receive a scenic art print, collectible region stamp, and creator letter, plus a free envelope-sized Japan map if you join in Month 1.
-                </p>
-
-                <div className="flex flex-wrap justify-center gap-3 pt-2">
-                  <button
-                    onClick={() => {
-                      setPlanDestination("India");
-                      setDefaultCheckoutSelection("first-month");
-                      setCheckoutDrawerOpen(true);
-                    }}
-                    className="px-6 py-3.5 bg-[#1b2e24] hover:bg-stone-800 text-white rounded-2xl text-xs md:text-sm font-serif font-bold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
-                  >
-                    <span>Start First Month or Year Bundle</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPlanDestination("India");
-                      setDefaultCheckoutSelection("waitlist");
-                      setCheckoutDrawerOpen(true);
-                    }}
-                    className="px-6 py-3.5 bg-white border border-[#9cbfae] hover:bg-[#e3ece8]/40 text-[#1b2e24] rounded-2xl text-xs md:text-sm font-serif font-bold transition-all cursor-pointer"
-                  >
-                    Join Free Waitlist
-                  </button>
-                  <button
-                    onClick={() => {
-                      document.getElementById("tactile-unboxing-tray")?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                    className="px-5 py-3.5 text-[#547365] hover:text-[#1b2e24] text-xs md:text-sm font-serif font-bold transition-all cursor-pointer"
-                  >
-                    Peek Inside a Dispatch
-                  </button>
-                </div>
-              </div>
+              {/* Full-Width Sage "How It Works" 3-Step Timeline */}
+              <HowItWorksSection
+                onSelectWaitlist={() => {
+                  setDefaultCheckoutSelection("waitlist");
+                  setCheckoutDrawerOpen(true);
+                }}
+              />
 
               {/* LAYER: Tactile Unboxing Tray */}
               <div id="tactile-unboxing-tray">
@@ -924,11 +966,13 @@ export default function App() {
                 <MonthlyLetterShowcase
                   isSubscriber={isSubscriberActive}
                   onSubscribe={() => {
-                    setPlanDestination("India");
                     setCheckoutDrawerOpen(true);
                   }}
                 />
               </div>
+
+              {/* 4-Column Craft & Promise Strip */}
+              <CraftPromiseStrip />
 
               {/* Interactive Japan Path Preview */}
               <div className="bg-[#faf6eb] border-2 border-[#dcd3b9] rounded-3xl p-8 md:p-12 text-center space-y-6 vintage-shadow">
@@ -960,9 +1004,22 @@ export default function App() {
                   }}
                   className="px-6 py-3 bg-[#9cbfae] hover:bg-[#86ab9a] text-[#1b2e24] rounded-2xl text-xs font-serif font-bold transition-all shadow-xs cursor-pointer"
                 >
-                  Enter Travel Journal & Stamp Map
+                  Enter Travel Journal &amp; Stamp Map
                 </button>
               </div>
+
+              {/* Warm Sand Newsletter Band */}
+              <MeadowNewsletterBand
+                onSubscribeEmail={async (em) => {
+                  try {
+                    const res = await saveNewsletter("Traveler", em);
+                    submitWaitlistEmail(em).catch(() => {});
+                    return res;
+                  } catch {
+                    return "error";
+                  }
+                }}
+              />
 
               {/* FAQ Section */}
               <FaqSection />
@@ -1422,7 +1479,7 @@ export default function App() {
         </AnimatePresence>
 
         {/* Global Footer */}
-        <footer className="mt-20 pt-8 border-t border-[#e3ece8] text-left text-xs text-[#547365] grid grid-cols-1 md:grid-cols-4 gap-8">
+        <footer ref={footerRef} className="mt-20 pt-8 border-t border-[#e3ece8] text-left text-xs text-[#547365] grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-2 md:col-span-2">
             <div className="flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-[#1b2e24] text-white flex items-center justify-center font-serif font-bold text-xs">
@@ -1527,6 +1584,8 @@ export default function App() {
         onClose={() => setCheckoutDrawerOpen(false)}
         defaultDestination={planDestination}
         defaultSelection={defaultCheckoutSelection}
+        defaultIntlTracked={heroIntlTracked}
+        defaultQuantity={heroQuantity}
         selectedCurrency={selectedCurrency}
         cartItems={cartItems}
         onSubmit={handleDrawerCheckout}
@@ -1534,6 +1593,17 @@ export default function App() {
         existingEmail={session?.email || ""}
         existingAddress={session?.subscriber?.shipping_address || ""}
         onOpenTerms={() => setTermsModalOpen(true)}
+      />
+
+      {/* Sticky Bottom Buy Bar (Myth Bridger style, shown mid-scroll on Voyage tab) */}
+      <StickyBottomCtaBar
+        visible={activeTab === "journey" && showStickyCta && !checkoutDrawerOpen && !cartDrawerOpen}
+        selection={defaultCheckoutSelection}
+        priceLabel={heroPriceSummary.main}
+        strikeLabel={heroPriceSummary.strike}
+        quantity={heroQuantity}
+        onChangeQuantity={setHeroQuantity}
+        onPrimaryAction={() => setCheckoutDrawerOpen(true)}
       />
 
       {/* 3. Confirmation / Postal Manifest Modal */}
