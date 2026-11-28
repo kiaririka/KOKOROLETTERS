@@ -12,6 +12,7 @@ interface AmbientCompassBarProps {
   onLogout?: () => void;
   cartCount?: number;
   onOpenCart?: () => void;
+  showSoundControls?: boolean;
 }
 
 export default function AmbientCompassBar({
@@ -25,6 +26,7 @@ export default function AmbientCompassBar({
   onLogout,
   cartCount = 0,
   onOpenCart,
+  showSoundControls = true,
 }: AmbientCompassBarProps) {
   const [showSoundMenu, setShowSoundMenu] = useState(false);
 
@@ -37,6 +39,7 @@ export default function AmbientCompassBar({
   return (
     <div className="flex items-center gap-2">
       {/* Soundscape pill */}
+      {showSoundControls && (
       <div className="relative">
         <button
           onClick={() => setShowSoundMenu((prev) => !prev)}
@@ -99,6 +102,7 @@ export default function AmbientCompassBar({
           </div>
         )}
       </div>
+      )}
 
       {/* Cart / Satchel Button */}
       {onOpenCart && (

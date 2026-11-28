@@ -45,8 +45,6 @@ import ReadingParchmentModal from "./components/ReadingParchmentModal.tsx";
 import CheckoutDrawer, { CheckoutSelection } from "./components/CheckoutDrawer.tsx";
 import PostcardWhispers from "./components/PostcardWhispers.tsx";
 import AmbientCompassBar from "./components/AmbientCompassBar.tsx";
-import StoreFront from "./components/StoreFront.tsx";
-import CartDrawer, { CartItem } from "./components/CartDrawer.tsx";
 import PostalReceiptModal from "./components/PostalReceiptModal.tsx";
 import OrderHistoryView from "./components/OrderHistoryView.tsx";
 import MailClubProductHero from "./components/MailClubProductHero.tsx";
@@ -80,24 +78,18 @@ import {
 } from "./currencyService.ts";
 import { Region, Subscriber, PlanTier, SubscriptionStatus, CustomerOrder } from "./types.ts";
 import { REGIONS_METADATA, LORE_DATA, getRegionMonthStatus, MonthStatus, getCurrentMonthNumber, getMonthName } from "./data/lore.ts";
-import { StoreProduct, STORE_PRODUCTS } from "./data/storeProducts.ts";
 
 export const ADMIN_EMAILS = [
   "isha79799@gmail.com",
   "isha79799@gmail"
 ];
 
-const CART_STORAGE_KEY = "kokoro_cart_v1";
-
 export default function App() {
-  // Navigation: Voyage | Travel Journal | Store | Whispers | Admin
-  const [activeTab, setActiveTab] = useState<"journey" | "journal" | "store" | "newsletter" | "admin">("journey");
+  // Navigation: Mail Club (Home) | Travel Journal | Whispers & Archive | Orders | Admin
+  const [activeTab, setActiveTab] = useState<"journey" | "journal" | "newsletter" | "orders" | "admin">("journey");
   
   // Journal Sub-view: Map vs Goshuincho Stamp Book
   const [journalSubView, setJournalSubView] = useState<"map" | "stampbook">("map");
-
-  // Store Sub-view: Catalog vs Order History
-  const [storeSubView, setStoreSubView] = useState<"boutique" | "orders">("boutique");
 
   // Session & Regions State
   const [session, setSession] = useState<{
@@ -119,18 +111,9 @@ export default function App() {
   const [loadingSession, setLoadingSession] = useState(true);
   const [loadingRegions, setLoadingRegions] = useState(true);
 
-  // E-Commerce & Persistent Cart State
+  // Currency & Destination State
   const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrency>("USD");
   const [planDestination, setPlanDestination] = useState<"India" | "International">("India");
-  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(CART_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
 
   // Customer Orders history & Receipt modal
   const [customerOrders, setCustomerOrders] = useState<CustomerOrder[]>([]);
@@ -189,15 +172,6 @@ export default function App() {
       setJustUnlockedRegionId(null);
     }, 3200);
   };
-
-  // Sync Cart items to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
-    } catch (e) {
-      console.warn("Failed to save cart to localStorage", e);
-    }
-  }, [cartItems]);
 
   // Show Sticky Bottom CTA Bar when scrolled past hero Buy Box CTA and before footer
   useEffect(() => {
@@ -393,45 +367,6 @@ export default function App() {
     return false;
   };
 
-  // Cart operations
-  const handleAddToCart = (product: StoreProduct) => {
-    setCartItems((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.product.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      }
-      return [...prev, { product, quantity: 1 }];
-    });
-    setCartDrawerOpen(true);
-  };
-
-  const handleUpdateCartQuantity = (productId: string, delta: number) => {
-    setCartItems((prev) =>
-      prev
-        .map((item) => {
-          if (item.product.id === productId) {
-            const newQ = item.quantity + delta;
-            return newQ > 0 ? { ...item, quantity: newQ } : null;
-          }
-          return item;
-        })
-        .filter(Boolean) as CartItem[]
-    );
-  };
-
-  const handleRemoveCartItem = (productId: string) => {
-    setCartItems((prev) => prev.filter((item) => item.product.id !== productId));
-  };
-
-  const handleDirectSubscribe = (product: StoreProduct) => {
-    setDefaultCheckoutSelection(product.billingInterval === "yearly" ? "year-bundle" : "first-month");
-    setCheckoutDrawerOpen(true);
-  };
-
   const handleSendMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailInput || !emailInput.includes("@")) {
@@ -523,7 +458,7 @@ export default function App() {
           cityCountry: data.shipping_address,
           interestedItems: orderItems,
           estimatedTotal: data.totalFormatted || "",
-          source: cartItems.length > 0 ? "store-satchel-waitlist" : "founding-waitlist",
+          source: "founding-waitlist",
         });
 
         if (data.optInNewsletter) {
@@ -554,12 +489,10 @@ export default function App() {
         setPlacedReceiptOrder(newWaitlistPass);
         setReceiptModalOpen(true);
         setCheckoutDrawerOpen(false);
-        setCartDrawerOpen(false);
-        setCartItems([]);
         return;
       }
 
-      // Purchase Flow (First Month, Whole Year Bundle, or Cart)
+      // Purchase Flow (First Month or Whole Year Bundle)
       if (data.optInNewsletter) {
         saveNewsletter(data.recipientName || "Traveler", data.email.trim()).catch(e => console.warn(e));
       }
@@ -619,8 +552,6 @@ export default function App() {
       setPlacedReceiptOrder(newPlacedOrder);
       setReceiptModalOpen(true);
       setCheckoutDrawerOpen(false);
-      setCartDrawerOpen(false);
-      setCartItems([]);
 
       await fetchSession();
       if (data.email) {
@@ -790,12 +721,11 @@ export default function App() {
   const heroPriceSummary = getHeroSummaryPrice();
 
   const navigateTo = (
-    tab: "journey" | "journal" | "store" | "newsletter" | "admin",
-    options?: { journalView?: "map" | "stampbook"; storeView?: "boutique" | "orders"; regionId?: string }
+    tab: "journey" | "journal" | "newsletter" | "orders" | "admin",
+    options?: { journalView?: "map" | "stampbook"; regionId?: string }
   ) => {
     setActiveTab(tab);
     if (options?.journalView) setJournalSubView(options.journalView);
-    if (options?.storeView) setStoreSubView(options.storeView);
     if (options?.regionId) setActiveRegionId(options.regionId);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -835,8 +765,8 @@ export default function App() {
         </div>
       )}
 
-      {/* LAYER 1: The Traveler's Header & Command Bar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#e3ece8] px-4 md:px-8 py-3 vintage-shadow">
+      {/* LAYER 1: Minimal, Uncluttered Top Bar */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#e3ece8] px-4 md:px-8 py-3">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
           {/* Left: Hamburger Button + Brand Mark */}
           <div className="flex items-center gap-2.5">
@@ -851,53 +781,21 @@ export default function App() {
 
             <button
               onClick={() => navigateTo("journey")}
-              className="flex items-center gap-2.5 text-left group cursor-pointer"
+              className="flex items-center gap-2 text-left group cursor-pointer"
             >
               <div className="w-8 h-8 rounded-full bg-[#1b2e24] text-[#faf6eb] flex items-center justify-center font-serif font-bold text-sm shadow-xs group-hover:scale-105 transition-transform">
                 心
               </div>
-              <div>
-                <span className="font-serif font-bold text-base md:text-lg text-[#1b2e24] block leading-tight">
-                  Kokoro Letters
-                </span>
-                <span className="text-[10px] text-[#547365] font-mono hidden sm:block">
-                  Japan Snail Mail Club &amp; Paperie
-                </span>
-              </div>
+              <span className="font-serif font-bold text-base md:text-lg text-[#1b2e24] leading-tight">
+                Kokoro Letters
+              </span>
             </button>
           </div>
 
-          {/* Primary Navigation Portals (Desktop clean single line; mobile uses Hamburger Menu) */}
-          <nav className="hidden md:flex items-center gap-1.5">
-            {[
-              { id: "journey", label: "Mail Club", icon: <Compass className="w-3.5 h-3.5" /> },
-              { id: "journal", label: "12-Region Map", icon: <BookOpen className="w-3.5 h-3.5" /> },
-              { id: "store", label: "Boutique Store", icon: <ShoppingBag className="w-3.5 h-3.5" /> },
-              { id: "newsletter", label: "Archive & Whispers", icon: <Mail className="w-3.5 h-3.5" /> },
-              ...(isAdmin ? [{ id: "admin", label: "Admin", icon: <Settings className="w-3.5 h-3.5" /> }] : []),
-            ].map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => navigateTo(tab.id as any)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-serif whitespace-nowrap transition-all cursor-pointer ${
-                    isActive
-                      ? "bg-[#1b2e24] text-white font-bold shadow-xs"
-                      : "text-[#547365] hover:text-[#1b2e24] hover:bg-stone-100/70"
-                  }`}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Right Controls: Currency Switcher + Cart Satchel + Ambient Compass */}
+          {/* Right Controls: Currency Switcher + Account / Sign In */}
           <div className="flex items-center gap-2">
             {/* Currency Selector Pill */}
-            <div className="hidden lg:flex items-center gap-1 text-[11px] font-mono text-[#547365] bg-white border border-[#e3ece8] px-2 py-1 rounded-full">
+            <div className="hidden sm:flex items-center gap-1 text-[11px] font-mono text-[#547365] bg-white border border-[#e3ece8] px-2.5 py-1.5 rounded-full">
               <Globe className="w-3 h-3 text-[#547365]" />
               <select
                 value={selectedCurrency}
@@ -912,7 +810,7 @@ export default function App() {
               </select>
             </div>
 
-            {/* Ambient Sound Dock & Account Badge */}
+            {/* Clean Account / Sign In Badge (Sound & Nav live inside Hamburger Drawer) */}
             <AmbientCompassBar
               ambientSound={ambientSound}
               onChangeSound={(snd) => {
@@ -925,8 +823,7 @@ export default function App() {
               unlockedCount={session?.unlocked_regions?.length || 0}
               onOpenAuth={() => setAuthModalOpen(true)}
               onLogout={session?.authenticated ? handleLogout : undefined}
-              cartCount={cartItems.reduce((acc, i) => acc + i.quantity, 0)}
-              onOpenCart={() => setCartDrawerOpen(true)}
+              showSoundControls={false}
             />
           </div>
         </div>
@@ -961,7 +858,7 @@ export default function App() {
                 onChangeQuantity={setHeroQuantity}
                 onPrimaryAction={() => setCheckoutDrawerOpen(true)}
                 onExploreJournal={() => navigateTo("journal", { journalView: "map" })}
-                onOpenStore={() => navigateTo("store", { storeView: "boutique" })}
+                onOpenArchive={() => navigateTo("newsletter")}
                 onOpenStampBook={() => navigateTo("journal", { journalView: "stampbook" })}
                 onOpenSampleLetter={() => openSampleLetter("kanto")}
                 onSelectRegionOnMap={(regionId) => navigateTo("journal", { journalView: "map", regionId })}
@@ -983,7 +880,7 @@ export default function App() {
                   setDefaultCheckoutSelection("waitlist");
                   setCheckoutDrawerOpen(true);
                 }}
-                onOpenStore={() => navigateTo("store", { storeView: "boutique" })}
+                onOpenArchive={() => navigateTo("newsletter")}
                 onOpenStampBook={() => navigateTo("journal", { journalView: "stampbook" })}
               />
 
@@ -1247,7 +1144,8 @@ export default function App() {
                   }}
                   isSubscriber={isSubscriberActive}
                   onOpenStore={() => {
-                    setActiveTab("store");
+                    setDefaultCheckoutSelection("first-month");
+                    setCheckoutDrawerOpen(true);
                   }}
                 />
               )}
@@ -1255,58 +1153,17 @@ export default function App() {
           )}
 
           {/* ======================================================== */}
-          {/* SCREEN 3: BOUTIQUE STORE (Full E-Commerce & Subscriptions) */}
+          {/* SCREEN 3: MY DISPATCHES & ORDERS (Mail Club Membership)  */}
           {/* ======================================================== */}
-          {activeTab === "store" && (
+          {activeTab === "orders" && (
             <motion.div
-              key="store-page"
+              key="orders-page"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.25 }}
-              className="space-y-12"
+              className="space-y-10"
             >
-              {/* Store Sub-Navigation (Boutique Catalog vs My Orders) */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/80 p-2 md:p-3 rounded-2xl border border-[#e3ece8] shadow-xs">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => setStoreSubView("boutique")}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-serif transition-all cursor-pointer ${
-                      storeSubView === "boutique"
-                        ? "bg-[#1b2e24] text-white font-bold shadow-xs"
-                        : "text-[#547365] hover:text-[#1b2e24] hover:bg-stone-100"
-                    }`}
-                  >
-                    <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>Curated Treasures & Passages</span>
-                  </button>
-
-                  <button
-                    onClick={() => setStoreSubView("orders")}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-serif transition-all cursor-pointer ${
-                      storeSubView === "orders"
-                        ? "bg-[#1b2e24] text-white font-bold shadow-xs"
-                        : "text-[#547365] hover:text-[#1b2e24] hover:bg-stone-100"
-                    }`}
-                  >
-                    <Package className="w-3.5 h-3.5" />
-                    <span>My Dispatches & Orders ({customerOrders.length})</span>
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2 px-3">
-                  <span className="text-[11px] font-mono text-[#547365]">
-                    Satchel: {cartItems.reduce((acc, i) => acc + i.quantity, 0)} items
-                  </span>
-                  <button
-                    onClick={() => setCartDrawerOpen(true)}
-                    className="px-3 py-1 bg-[#9cbfae] text-[#1b2e24] rounded-lg text-xs font-serif font-bold hover:bg-[#86ab9a] transition-colors cursor-pointer"
-                  >
-                    View Satchel
-                  </button>
-                </div>
-              </div>
-
               {/* If Active Member: The Traveler's Passport Card */}
               {session?.authenticated && isSubscriberActive ? (
                 <div className="bg-[#faf6eb] border-2 border-[#eedba5] rounded-3xl p-8 max-w-3xl mx-auto vintage-shadow space-y-6 text-left">
@@ -1376,34 +1233,10 @@ export default function App() {
                 </div>
               ) : null}
 
-              {/* Sub-View 1: Catalog */}
-              {/* Sub-View 1: Catalog */}
-              {storeSubView === "boutique" && (
-                <div className="space-y-12">
-                  <StoreFront
-                    destination={planDestination}
-                    onToggleDestination={setPlanDestination}
-                    selectedCurrency={selectedCurrency}
-                    onAddToCart={handleAddToCart}
-                    onDirectSubscribe={handleDirectSubscribe}
-                    onJoinWaitlist={() => {
-                      setDefaultCheckoutSelection("waitlist");
-                      setCheckoutDrawerOpen(true);
-                    }}
-                    onOpenCart={() => setCartDrawerOpen(true)}
-                    cartCount={cartItems.reduce((acc, i) => acc + i.quantity, 0)}
-                  />
-                  <FaqSection />
-                </div>
-              )}
-
-              {/* Sub-View 2: Customer Order & Dispatch History */}
-              {storeSubView === "orders" && (
-                <OrderHistoryView
-                  orders={customerOrders}
-                  onOpenStore={() => setStoreSubView("boutique")}
-                />
-              )}
+              <OrderHistoryView
+                orders={customerOrders}
+                onOpenStore={() => navigateTo("journey")}
+              />
 
               {/* Already a Member: Clean Magic Link Card */}
               {!session?.authenticated && (
@@ -1453,6 +1286,7 @@ export default function App() {
                 isSubscriber={isSubscriberActive}
                 onSubscribe={() => setCheckoutDrawerOpen(true)}
               />
+              <FaqSection />
             </motion.div>
           )}
 
@@ -1496,7 +1330,6 @@ export default function App() {
               <button onClick={() => navigateTo("journey")} className="text-left hover:text-[#1b2e24] cursor-pointer">Mail Club (Home)</button>
               <button onClick={() => navigateTo("journal", { journalView: "map" })} className="text-left hover:text-[#1b2e24] cursor-pointer">12-Region Japan Map</button>
               <button onClick={() => navigateTo("journal", { journalView: "stampbook" })} className="text-left hover:text-[#1b2e24] cursor-pointer">Goshuincho Stamp Book</button>
-              <button onClick={() => navigateTo("store", { storeView: "boutique" })} className="text-left hover:text-[#1b2e24] cursor-pointer">Boutique Store &amp; Kits</button>
               <button onClick={() => navigateTo("newsletter")} className="text-left hover:text-[#1b2e24] cursor-pointer">Letter Archive &amp; Whispers</button>
             </div>
           </div>
@@ -1504,7 +1337,7 @@ export default function App() {
           <div className="space-y-2">
             <span className="font-mono font-bold text-[10px] uppercase text-[#1b2e24] block">Support &amp; Account</span>
             <div className="flex flex-col gap-1.5 text-[11px]">
-              <button onClick={() => navigateTo("store", { storeView: "orders" })} className="text-left hover:text-[#1b2e24] cursor-pointer">My Dispatches &amp; Orders</button>
+              <button onClick={() => navigateTo("orders")} className="text-left hover:text-[#1b2e24] cursor-pointer">My Dispatches &amp; Orders</button>
               <button onClick={() => setAuthModalOpen(true)} className="text-left hover:text-[#1b2e24] cursor-pointer">Sign In (Magic Link)</button>
               <button onClick={() => setTermsModalOpen(true)} className="text-left hover:text-[#1b2e24] cursor-pointer">Shipping, Refunds &amp; Terms</button>
               <button
@@ -1617,9 +1450,8 @@ export default function App() {
                     { label: "Mail Club (Home)", icon: <Compass className="w-4 h-4" />, active: activeTab === "journey", action: () => navigateTo("journey") },
                     { label: "12-Region Japan Map", icon: <MapPin className="w-4 h-4" />, active: activeTab === "journal" && journalSubView === "map", action: () => navigateTo("journal", { journalView: "map" }) },
                     { label: "Goshuincho Stamp Book", icon: <Award className="w-4 h-4" />, active: activeTab === "journal" && journalSubView === "stampbook", action: () => navigateTo("journal", { journalView: "stampbook" }) },
-                    { label: "Boutique Store & Kits", icon: <ShoppingBag className="w-4 h-4" />, active: activeTab === "store" && storeSubView === "boutique", action: () => navigateTo("store", { storeView: "boutique" }) },
                     { label: "Letter Archive & Whispers", icon: <Mail className="w-4 h-4" />, active: activeTab === "newsletter", action: () => navigateTo("newsletter") },
-                    { label: "My Dispatches & Orders", icon: <Package className="w-4 h-4" />, active: activeTab === "store" && storeSubView === "orders", action: () => navigateTo("store", { storeView: "orders" }) },
+                    { label: "My Dispatches & Orders", icon: <Package className="w-4 h-4" />, active: activeTab === "orders", action: () => navigateTo("orders") },
                     { label: "Shipping & Terms", icon: <ShieldCheck className="w-4 h-4" />, active: false, action: () => { setMobileMenuOpen(false); setTermsModalOpen(true); } },
                     ...(isAdmin ? [{ label: "Admin Sanctuary Ledger", icon: <Settings className="w-4 h-4" />, active: activeTab === "admin", action: () => navigateTo("admin") }] : []),
                   ].map((item) => (
@@ -1641,6 +1473,36 @@ export default function App() {
                     </button>
                   ))}
                 </nav>
+
+                {/* Ambient Soundscape inside Drawer */}
+                <div className="bg-white rounded-2xl border border-[#eedba5] p-3.5 space-y-2">
+                  <span className="text-[10px] font-mono font-bold uppercase text-[#547365] block">
+                    Ambient Reading Soundscape
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(["wind", "river", "ocean"] as const).map((snd) => (
+                      <button
+                        type="button"
+                        key={snd}
+                        onClick={() => {
+                          if (ambientSound === snd && isAudioPlaying) {
+                            setIsAudioPlaying(false);
+                          } else {
+                            setAmbientSound(snd);
+                            setIsAudioPlaying(true);
+                          }
+                        }}
+                        className={`py-1.5 rounded-lg text-[11px] font-serif capitalize cursor-pointer ${
+                          ambientSound === snd && isAudioPlaying
+                            ? "bg-[#1b2e24] text-white font-bold"
+                            : "bg-[#faf6eb] text-[#547365]"
+                        }`}
+                      >
+                        {snd}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
                 {/* Currency & Region Switcher */}
                 <div className="bg-white rounded-2xl border border-[#eedba5] p-3.5 space-y-3">
@@ -1720,24 +1582,7 @@ export default function App() {
       {/* LAYER 3: DRAWERS & MODALS                                */}
       {/* ======================================================== */}
 
-      {/* 1. Shopping Satchel / Cart Drawer */}
-      <CartDrawer
-        isOpen={cartDrawerOpen}
-        onClose={() => setCartDrawerOpen(false)}
-        items={cartItems}
-        onUpdateQuantity={handleUpdateCartQuantity}
-        onRemoveItem={handleRemoveCartItem}
-        onClearCart={() => setCartItems([])}
-        destination={planDestination}
-        onToggleDestination={setPlanDestination}
-        selectedCurrency={selectedCurrency}
-        onProceedToCheckout={() => {
-          setCartDrawerOpen(false);
-          setCheckoutDrawerOpen(true);
-        }}
-      />
-
-      {/* 2. Slide-Over Checkout & Waitlist Drawer */}
+      {/* 1. Slide-Over Checkout & Waitlist Drawer */}
       <CheckoutDrawer
         isOpen={checkoutDrawerOpen}
         onClose={() => setCheckoutDrawerOpen(false)}
@@ -1746,7 +1591,6 @@ export default function App() {
         defaultIntlTracked={heroIntlTracked}
         defaultQuantity={heroQuantity}
         selectedCurrency={selectedCurrency}
-        cartItems={cartItems}
         onSubmit={handleDrawerCheckout}
         isSubmitting={isSubmittingCheckout}
         existingEmail={session?.email || ""}
@@ -1754,9 +1598,9 @@ export default function App() {
         onOpenTerms={() => setTermsModalOpen(true)}
       />
 
-      {/* Sticky Bottom Buy Bar (Myth Bridger style, shown mid-scroll on Voyage tab) */}
+      {/* Sticky Bottom Buy Bar (Myth Bridger style, shown mid-scroll on Mail Club home) */}
       <StickyBottomCtaBar
-        visible={activeTab === "journey" && showStickyCta && !checkoutDrawerOpen && !cartDrawerOpen}
+        visible={activeTab === "journey" && showStickyCta && !checkoutDrawerOpen}
         selection={defaultCheckoutSelection}
         priceLabel={heroPriceSummary.main}
         strikeLabel={heroPriceSummary.strike}

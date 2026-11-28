@@ -314,7 +314,7 @@ export default function MonthlyLetterShowcase({ isSubscriber, onSubscribe }: { i
                   🎁 Month 1 Founding Gift: Envelope-Sized Map of Japan
                 </h6>
                 <p className="text-[11px] text-ghibli-sage leading-relaxed">
-                  Join during our inaugural first month to receive the envelope-sized collectible Map of Japan free inside your parcel. Subscribers who join in later months can purchase the map separately in the store.
+                  Join during our inaugural first month to receive the envelope-sized collectible Map of Japan free inside your parcel. Subscribers who join in later months can purchase the map separately.
                 </p>
               </div>
             </div>

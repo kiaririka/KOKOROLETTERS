@@ -37,7 +37,7 @@ interface MailClubProductHeroProps {
   onChangeQuantity: (qty: number) => void;
   onPrimaryAction: () => void;
   onExploreJournal: () => void;
-  onOpenStore?: () => void;
+  onOpenArchive?: () => void;
   onOpenStampBook?: () => void;
   onOpenSampleLetter?: () => void;
   onSelectRegionOnMap?: (regionId: string) => void;
@@ -95,7 +95,7 @@ export default function MailClubProductHero({
   onChangeQuantity,
   onPrimaryAction,
   onExploreJournal,
-  onOpenStore,
+  onOpenArchive,
   onOpenStampBook,
   onOpenSampleLetter,
   onSelectRegionOnMap,
@@ -233,7 +233,7 @@ export default function MailClubProductHero({
                 <div className="grid grid-cols-2 gap-3 my-auto py-2">
                   <button
                     type="button"
-                    onClick={onOpenStore}
+                    onClick={onOpenArchive}
                     className="bg-[#faf6eb] hover:bg-white border border-[#dcd3b9] hover:border-[#1b2e24]/40 rounded-xl p-3 shadow-xs rotate-[-1.5deg] hover:rotate-0 transition-all space-y-1 text-left cursor-pointer"
                   >
                     <div className="flex items-center justify-between text-[10px] font-mono font-bold uppercase text-[#547365]">

@@ -26,7 +26,7 @@ export default function OrderHistoryView({ orders, onOpenStore }: OrderHistoryVi
           onClick={onOpenStore}
           className="px-5 py-2.5 bg-[#1b2e24] hover:bg-stone-800 text-white rounded-xl text-xs font-serif font-bold transition-all shadow-xs cursor-pointer"
         >
-          Browse Boutique Catalog
+          Join the Mail Club
         </button>
       </div>
     );

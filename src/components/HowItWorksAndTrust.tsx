@@ -17,14 +17,14 @@ import { CheckoutSelection } from "./CheckoutDrawer.tsx";
 interface HowItWorksProps {
   onSelectWaitlist?: () => void;
   onSelectPlans?: () => void;
-  onOpenStore?: () => void;
+  onOpenArchive?: () => void;
   onOpenStampBook?: () => void;
 }
 
 export function HowItWorksSection({
   onSelectWaitlist,
   onSelectPlans,
-  onOpenStore,
+  onOpenArchive,
   onOpenStampBook,
 }: HowItWorksProps) {
   const steps = [
@@ -39,8 +39,8 @@ export function HowItWorksSection({
       icon: <Truck className="w-5 h-5 text-[#1b2e24]" />,
       title: "2. Mailed 1st Week Monthly",
       desc: "Each parcel ships via tracked India Speed Post or affordable worldwide airmail (optional ITPS tracking).",
-      cta: "View Boutique →",
-      onClick: onOpenStore,
+      cta: "View Letter Archive →",
+      onClick: onOpenArchive,
     },
     {
       icon: <Mail className="w-5 h-5 text-[#1b2e24]" />,
