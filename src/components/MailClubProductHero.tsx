@@ -37,6 +37,11 @@ interface MailClubProductHeroProps {
   onChangeQuantity: (qty: number) => void;
   onPrimaryAction: () => void;
   onExploreJournal: () => void;
+  onOpenStore?: () => void;
+  onOpenStampBook?: () => void;
+  onOpenSampleLetter?: () => void;
+  onSelectRegionOnMap?: (regionId: string) => void;
+  onOpenPayment?: (dest: "India" | "International") => void;
   ctaAnchorRef?: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -90,6 +95,11 @@ export default function MailClubProductHero({
   onChangeQuantity,
   onPrimaryAction,
   onExploreJournal,
+  onOpenStore,
+  onOpenStampBook,
+  onOpenSampleLetter,
+  onSelectRegionOnMap,
+  onOpenPayment,
   ctaAnchorRef,
 }: MailClubProductHeroProps) {
   const [activeSlide, setActiveSlide] = useState(0);
@@ -190,13 +200,21 @@ export default function MailClubProductHero({
                     />
                   ))}
                 </svg>
-                <div className="absolute top-3 left-3 bg-[#faf6eb]/95 backdrop-blur-xs border border-[#dcd3b9] px-3 py-1 rounded-full text-[10px] font-mono font-bold text-[#1b2e24]">
-                  Month 1 Exclusive • Territory Map
-                </div>
-                <div className="absolute bottom-8 left-3 right-3 bg-[#1b2e24]/85 backdrop-blur-xs text-[#faf6eb] px-3.5 py-2 rounded-xl text-[11px] flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={onExploreJournal}
+                  className="absolute top-3 left-3 bg-[#faf6eb]/95 hover:bg-white backdrop-blur-xs border border-[#dcd3b9] px-3 py-1 rounded-full text-[10px] font-mono font-bold text-[#1b2e24] transition-colors cursor-pointer"
+                >
+                  Month 1 Exclusive • Interactive Map →
+                </button>
+                <button
+                  type="button"
+                  onClick={onExploreJournal}
+                  className="absolute bottom-8 left-3 right-3 bg-[#1b2e24]/85 hover:bg-[#1b2e24] backdrop-blur-xs text-[#faf6eb] px-3.5 py-2 rounded-xl text-[11px] flex items-center justify-between transition-colors cursor-pointer text-left"
+                >
                   <span className="font-serif">Precision region stickers build a new map over 12 months</span>
-                  <span className="font-mono text-[10px] text-[#f5dfb8] shrink-0 ml-2">A5 Card</span>
-                </div>
+                  <span className="font-mono text-[10px] text-[#f5dfb8] shrink-0 ml-2 underline">Explore →</span>
+                </button>
               </div>
             )}
 
@@ -213,41 +231,57 @@ export default function MailClubProductHero({
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 my-auto py-2">
-                  <div className="bg-[#faf6eb] border border-[#dcd3b9] rounded-xl p-3 shadow-xs rotate-[-1.5deg] space-y-1">
-                    <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase text-[#547365]">
-                      <ImageIcon className="w-3.5 h-3.5 text-amber-800" />
-                      <span>Art Print</span>
+                  <button
+                    type="button"
+                    onClick={onOpenStore}
+                    className="bg-[#faf6eb] hover:bg-white border border-[#dcd3b9] hover:border-[#1b2e24]/40 rounded-xl p-3 shadow-xs rotate-[-1.5deg] hover:rotate-0 transition-all space-y-1 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-[10px] font-mono font-bold uppercase text-[#547365]">
+                      <span className="flex items-center gap-1.5"><ImageIcon className="w-3.5 h-3.5 text-amber-800" /> Art Print</span>
+                      <span>→</span>
                     </div>
                     <p className="font-serif font-bold text-xs text-[#1b2e24]">Scenic Ghibli Landscape</p>
                     <p className="text-[10px] text-[#547365] leading-snug">Textured fine-art print of the month’s real Japanese setting.</p>
-                  </div>
+                  </button>
 
-                  <div className="bg-[#faf6eb] border border-[#dcd3b9] rounded-xl p-3 shadow-xs rotate-[1.5deg] space-y-1">
-                    <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase text-[#547365]">
-                      <BookOpen className="w-3.5 h-3.5 text-emerald-800" />
-                      <span>Lore Letter</span>
+                  <button
+                    type="button"
+                    onClick={onOpenSampleLetter}
+                    className="bg-[#faf6eb] hover:bg-white border border-[#dcd3b9] hover:border-[#1b2e24]/40 rounded-xl p-3 shadow-xs rotate-[1.5deg] hover:rotate-0 transition-all space-y-1 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-[10px] font-mono font-bold uppercase text-[#547365]">
+                      <span className="flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5 text-emerald-800" /> Lore Letter</span>
+                      <span>→</span>
                     </div>
                     <p className="font-serif font-bold text-xs text-[#1b2e24]">US Letter + Wax Seal</p>
                     <p className="text-[10px] text-[#547365] leading-snug">Storytelling, local folklore &amp; cinematic inspiration notes.</p>
-                  </div>
+                  </button>
 
-                  <div className="bg-[#faf6eb] border border-[#dcd3b9] rounded-xl p-3 shadow-xs rotate-[1deg] space-y-1">
-                    <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase text-[#547365]">
-                      <Tag className="w-3.5 h-3.5 text-rose-800" />
-                      <span>Territory Sticker</span>
+                  <button
+                    type="button"
+                    onClick={onOpenStampBook}
+                    className="bg-[#faf6eb] hover:bg-white border border-[#dcd3b9] hover:border-[#1b2e24]/40 rounded-xl p-3 shadow-xs rotate-[1deg] hover:rotate-0 transition-all space-y-1 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-[10px] font-mono font-bold uppercase text-[#547365]">
+                      <span className="flex items-center gap-1.5"><Tag className="w-3.5 h-3.5 text-rose-800" /> Territory Sticker</span>
+                      <span>→</span>
                     </div>
                     <p className="font-serif font-bold text-xs text-[#1b2e24]">Boundary-Cut Region</p>
                     <p className="text-[10px] text-[#547365] leading-snug">Cut to fit directly over that month’s region on your map.</p>
-                  </div>
+                  </button>
 
-                  <div className="bg-[#faf6eb] border border-[#dcd3b9] rounded-xl p-3 shadow-xs rotate-[-1deg] space-y-1">
-                    <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase text-[#547365]">
-                      <Star className="w-3.5 h-3.5 text-amber-700" />
-                      <span>Spirit Sticker + Map</span>
+                  <button
+                    type="button"
+                    onClick={onExploreJournal}
+                    className="bg-[#faf6eb] hover:bg-white border border-[#dcd3b9] hover:border-[#1b2e24]/40 rounded-xl p-3 shadow-xs rotate-[-1deg] hover:rotate-0 transition-all space-y-1 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-[10px] font-mono font-bold uppercase text-[#547365]">
+                      <span className="flex items-center gap-1.5"><Star className="w-3.5 h-3.5 text-amber-700" /> Spirit + Map</span>
+                      <span>→</span>
                     </div>
                     <p className="font-serif font-bold text-xs text-[#1b2e24]">Vinyl Spirit &amp; Month 1 Map</p>
                     <p className="text-[10px] text-[#547365] leading-snug">Collectible character sticker + free Japan Map in Month 1.</p>
-                  </div>
+                  </button>
                 </div>
 
                 <div className="text-center text-[10px] font-mono text-[#1b2e24]/80">
@@ -285,7 +319,13 @@ export default function MailClubProductHero({
 
                 <div className="flex items-center justify-between pt-3 border-t border-[#eedba5] text-[10px] font-mono text-[#547365]">
                   <span>Printed on US Letter ivory stock</span>
-                  <span>Includes digital journal access</span>
+                  <button
+                    type="button"
+                    onClick={onOpenSampleLetter}
+                    className="font-bold text-emerald-800 hover:underline cursor-pointer"
+                  >
+                    Read Full Sample Letter →
+                  </button>
                 </div>
               </div>
             )}
@@ -311,12 +351,14 @@ export default function MailClubProductHero({
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 my-auto py-2">
                   {REGIONS_METADATA.map((reg) => (
-                    <div
+                    <button
+                      type="button"
                       key={reg.region_id}
-                      className={`px-2.5 py-2 rounded-xl border text-[11px] flex items-center gap-2 ${
+                      onClick={() => (onSelectRegionOnMap ? onSelectRegionOnMap(reg.region_id) : onExploreJournal())}
+                      className={`px-2.5 py-2 rounded-xl border text-[11px] flex items-center gap-2 text-left transition-all cursor-pointer ${
                         reg.month === 1
-                          ? "bg-[#1b2e24] text-white border-[#1b2e24]"
-                          : "bg-white/80 text-[#1b2e24] border-[#eedba5]"
+                          ? "bg-[#1b2e24] text-white border-[#1b2e24] hover:bg-stone-800"
+                          : "bg-white/80 text-[#1b2e24] border-[#eedba5] hover:border-[#1b2e24]/50 hover:bg-white"
                       }`}
                     >
                       <span
@@ -327,7 +369,7 @@ export default function MailClubProductHero({
                         {String(reg.month).padStart(2, "0")}
                       </span>
                       <span className="font-serif font-semibold truncate">{reg.region_name}</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
 
@@ -582,13 +624,21 @@ export default function MailClubProductHero({
           {/* Payment Badges + Regional Payment Callout Box */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-mono text-[#547365]">
-              {["UPI", "Razorpay", "Visa", "Mastercard", "PayPal"].map((pm) => (
-                <span
-                  key={pm}
-                  className="px-2.5 py-1 rounded-md bg-white border border-[#1b2e24]/15 font-semibold text-[#1b2e24]"
+              {[
+                { label: "UPI", dest: "India" as const },
+                { label: "Razorpay", dest: "India" as const },
+                { label: "Visa", dest: destination },
+                { label: "Mastercard", dest: destination },
+                { label: "PayPal", dest: "International" as const },
+              ].map((pm) => (
+                <button
+                  type="button"
+                  key={pm.label}
+                  onClick={() => (onOpenPayment ? onOpenPayment(pm.dest) : onPrimaryAction())}
+                  className="px-2.5 py-1 rounded-md bg-white border border-[#1b2e24]/15 hover:border-[#1b2e24]/50 font-semibold text-[#1b2e24] transition-colors cursor-pointer"
                 >
-                  {pm}
-                </span>
+                  {pm.label}
+                </button>
               ))}
             </div>
 
@@ -634,24 +684,37 @@ export default function MailClubProductHero({
 
           {/* Inline 2-Column Shipping & Schedule Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-3 border-y border-[#1b2e24]/15 text-xs text-[#1b2e24]">
-            <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setOpenFaqIdx(3);
+                document.getElementById("buybox-faqs")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }}
+              className="flex items-center gap-2 hover:text-[#46667c] transition-colors cursor-pointer text-left"
+            >
               <Truck className="w-4 h-4 text-[#46667c] shrink-0" />
-              <span className="font-medium">
+              <span className="font-medium underline-offset-2 hover:underline">
                 {destination === "India"
                   ? "Free Tracked Speed Post (India)"
                   : intlTracked
                   ? "Tracked Airmail (ITPS)"
                   : "Standard Worldwide Airmail"}
               </span>
-            </div>
-            <div className="flex items-center gap-2">
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" });
+              }}
+              className="flex items-center gap-2 hover:text-[#46667c] transition-colors cursor-pointer text-left"
+            >
               <Mail className="w-4 h-4 text-[#46667c] shrink-0" />
-              <span className="font-medium">Ships 1st Week of Every Month</span>
-            </div>
+              <span className="font-medium underline-offset-2 hover:underline">Ships 1st Week of Every Month</span>
+            </button>
           </div>
 
           {/* Compact Buy-Box FAQ Accordion (Myth Bridger Style) */}
-          <div className="divide-y divide-[#1b2e24]/15 border-b border-[#1b2e24]/15">
+          <div id="buybox-faqs" className="divide-y divide-[#1b2e24]/15 border-b border-[#1b2e24]/15">
             {BUYBOX_FAQS.map((item, idx) => {
               const isOpen = openFaqIdx === idx;
               return (

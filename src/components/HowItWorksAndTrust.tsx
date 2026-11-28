@@ -16,29 +16,43 @@ import { CheckoutSelection } from "./CheckoutDrawer.tsx";
 
 interface HowItWorksProps {
   onSelectWaitlist?: () => void;
+  onSelectPlans?: () => void;
+  onOpenStore?: () => void;
+  onOpenStampBook?: () => void;
 }
 
-export function HowItWorksSection({ onSelectWaitlist }: HowItWorksProps) {
+export function HowItWorksSection({
+  onSelectWaitlist,
+  onSelectPlans,
+  onOpenStore,
+  onOpenStampBook,
+}: HowItWorksProps) {
   const steps = [
     {
       icon: <ShoppingBag className="w-5 h-5 text-[#1b2e24]" />,
       title: "1. Choose Your Path",
       desc: "Start with Month 1 (₹899 / $12), book the 12-Moon Year Bundle (2 months free), or join the free waitlist.",
+      cta: "Choose plan →",
+      onClick: onSelectPlans,
     },
     {
       icon: <Truck className="w-5 h-5 text-[#1b2e24]" />,
       title: "2. Mailed 1st Week Monthly",
       desc: "Each parcel ships via tracked India Speed Post or affordable worldwide airmail (optional ITPS tracking).",
+      cta: "View Boutique →",
+      onClick: onOpenStore,
     },
     {
       icon: <Mail className="w-5 h-5 text-[#1b2e24]" />,
       title: "3. Build Your Japan Map",
       desc: "Place each month’s boundary-cut region sticker onto your Month 1 Territory Map to complete all 12 realms.",
+      cta: "Open Stamp Book →",
+      onClick: onOpenStampBook,
     },
   ];
 
   return (
-    <section className="rounded-3xl bg-[#d7e5de] border border-[#9cbfae]/50 px-6 py-10 md:px-12 md:py-14 space-y-8 text-center">
+    <section id="how-it-works" className="rounded-3xl bg-[#d7e5de] border border-[#9cbfae]/50 px-6 py-10 md:px-12 md:py-14 space-y-8 text-center">
       <div className="space-y-2 max-w-xl mx-auto">
         <h3 className="text-2xl md:text-3xl font-serif font-bold text-[#1b2e24]">
           How It Works
@@ -48,13 +62,18 @@ export function HowItWorksSection({ onSelectWaitlist }: HowItWorksProps) {
         </p>
       </div>
 
-      <div className="relative grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
+      <div className="relative grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
         {/* Horizontal connecting hairline on desktop */}
         <div className="hidden md:block absolute top-6 left-[16%] right-[16%] h-px bg-[#1b2e24]/25 pointer-events-none" />
 
         {steps.map((step, idx) => (
-          <div key={idx} className="relative flex flex-col items-center space-y-3 z-10">
-            <div className="w-12 h-12 rounded-full bg-[#faf6eb] border border-[#1b2e24]/20 shadow-xs flex items-center justify-center">
+          <button
+            type="button"
+            key={idx}
+            onClick={step.onClick}
+            className="relative flex flex-col items-center space-y-2.5 z-10 p-3 rounded-2xl hover:bg-[#faf6eb]/55 transition-colors cursor-pointer group"
+          >
+            <div className="w-12 h-12 rounded-full bg-[#faf6eb] border border-[#1b2e24]/20 shadow-xs flex items-center justify-center group-hover:scale-105 transition-transform">
               {step.icon}
             </div>
             <h4 className="font-serif font-bold text-base text-[#1b2e24]">
@@ -63,7 +82,12 @@ export function HowItWorksSection({ onSelectWaitlist }: HowItWorksProps) {
             <p className="text-xs text-[#355244] leading-relaxed max-w-xs">
               {step.desc}
             </p>
-          </div>
+            {step.onClick && (
+              <span className="text-[11px] font-mono font-bold text-[#1b2e24] group-hover:underline pt-0.5">
+                {step.cta}
+              </span>
+            )}
+          </button>
         ))}
       </div>
 
@@ -82,43 +106,66 @@ export function HowItWorksSection({ onSelectWaitlist }: HowItWorksProps) {
   );
 }
 
-export function CraftPromiseStrip() {
+interface CraftPromiseStripProps {
+  onOpenMap?: () => void;
+  onOpenStampBook?: () => void;
+  onOpenPlans?: () => void;
+  onOpenWhispers?: () => void;
+}
+
+export function CraftPromiseStrip({
+  onOpenMap,
+  onOpenStampBook,
+  onOpenPlans,
+  onOpenWhispers,
+}: CraftPromiseStripProps) {
   const pillars = [
     {
       icon: <MapIcon className="w-5 h-5 text-[#46667c]" />,
       title: "Month 1 Territory Map",
       subtitle: "Included free only for inaugural Month 1 joiners",
+      onClick: onOpenMap,
     },
     {
       icon: <Sparkles className="w-5 h-5 text-[#46667c]" />,
       title: "Boundary-Cut Stickers",
       subtitle: "Shaped to each region to build a new map over 12 moons",
+      onClick: onOpenStampBook,
     },
     {
       icon: <ShieldCheck className="w-5 h-5 text-[#46667c]" />,
       title: "Flexible Options",
       subtitle: "Try Month 1, prepay the Year Bundle, or join free waitlist",
+      onClick: onOpenPlans,
     },
     {
       icon: <Heart className="w-5 h-5 text-[#46667c]" />,
       title: "Screen-Free Ritual",
       subtitle: "Art prints, stickers & lore inspired by real Japanese places",
+      onClick: onOpenWhispers,
     },
   ];
 
   return (
     <section className="rounded-3xl bg-[#547365] p-5 md:p-8 shadow-xs">
-      <div className="bg-[#faf6eb] rounded-2xl p-6 md:p-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-center">
+      <div className="bg-[#faf6eb] rounded-2xl p-5 md:p-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-center">
         {pillars.map((item, idx) => (
-          <div key={idx} className="flex flex-col items-center space-y-2">
-            <div className="w-10 h-10 rounded-full bg-white border border-[#eedba5] flex items-center justify-center shadow-2xs">
+          <button
+            type="button"
+            key={idx}
+            onClick={item.onClick}
+            className="flex flex-col items-center space-y-2 p-3 rounded-xl hover:bg-white transition-colors cursor-pointer group"
+          >
+            <div className="w-10 h-10 rounded-full bg-white border border-[#eedba5] flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
               {item.icon}
             </div>
-            <h4 className="font-serif font-bold text-sm text-[#1b2e24]">{item.title}</h4>
+            <h4 className="font-serif font-bold text-sm text-[#1b2e24] group-hover:underline">
+              {item.title}
+            </h4>
             <p className="text-[11px] text-[#547365] leading-relaxed max-w-[210px]">
               {item.subtitle}
             </p>
-          </div>
+          </button>
         ))}
       </div>
     </section>

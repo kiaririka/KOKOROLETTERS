@@ -31,7 +31,8 @@ import {
   Globe,
   Settings,
   ShoppingBag,
-  Package
+  Package,
+  Menu
 } from "lucide-react";
 
 import JapanMap from "./components/JapanMap.tsx";
@@ -139,6 +140,7 @@ export default function App() {
   // Modals & Drawers
   const [readingModalOpen, setReadingModalOpen] = useState(false);
   const [checkoutDrawerOpen, setCheckoutDrawerOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [defaultCheckoutSelection, setDefaultCheckoutSelection] = useState<CheckoutSelection>("first-month");
   const [heroIntlTracked, setHeroIntlTracked] = useState(false);
   const [heroQuantity, setHeroQuantity] = useState(1);
@@ -745,7 +747,9 @@ export default function App() {
     }
   };
 
-  const activeRegion = regions.find(r => r.region_id === activeRegionId);
+  const activeRegion =
+    regions.find(r => r.region_id === activeRegionId) ||
+    (activeRegionId ? LORE_DATA[activeRegionId] : undefined);
   const activeMetadata = REGIONS_METADATA.find(r => r.region_id === activeRegionId);
   const activeRegionMonthStatus = activeMetadata ? getRegionMonthStatus(activeMetadata.month) : "past";
   const isSubscriberActive = session?.subscriber?.subscription_status === "Active" || session?.subscriber?.subscription_status === "Renewed";
@@ -785,6 +789,23 @@ export default function App() {
   };
   const heroPriceSummary = getHeroSummaryPrice();
 
+  const navigateTo = (
+    tab: "journey" | "journal" | "store" | "newsletter" | "admin",
+    options?: { journalView?: "map" | "stampbook"; storeView?: "boutique" | "orders"; regionId?: string }
+  ) => {
+    setActiveTab(tab);
+    if (options?.journalView) setJournalSubView(options.journalView);
+    if (options?.storeView) setStoreSubView(options.storeView);
+    if (options?.regionId) setActiveRegionId(options.regionId);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openSampleLetter = (regionId: string = "kanto") => {
+    setActiveRegionId(regionId);
+    setReadingModalOpen(true);
+  };
+
   const handleSelectRegion = async (id: string) => {
     const metadata = REGIONS_METADATA.find(r => r.region_id === id);
     if (!metadata) return;
@@ -815,47 +836,58 @@ export default function App() {
       )}
 
       {/* LAYER 1: The Traveler's Header & Command Bar */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#e3ece8] px-4 md:px-8 py-3.5 vintage-shadow">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          {/* Brand Mark */}
-          <button 
-            onClick={() => setActiveTab("journey")}
-            className="flex items-center gap-2.5 text-left group cursor-pointer"
-          >
-            <div className="w-8 h-8 rounded-full bg-[#1b2e24] text-[#faf6eb] flex items-center justify-center font-serif font-bold text-sm shadow-xs group-hover:scale-105 transition-transform">
-              心
-            </div>
-            <div>
-              <span className="font-serif font-bold text-base md:text-lg text-[#1b2e24] block leading-tight">
-                Kokoro Letters
-              </span>
-              <span className="text-[10px] text-[#547365] font-mono block">
-                Japan Snail Mail Club & Paperie
-              </span>
-            </div>
-          </button>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#e3ece8] px-4 md:px-8 py-3 vintage-shadow">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+          {/* Left: Hamburger Button + Brand Mark */}
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              className="w-9 h-9 rounded-xl border border-[#e3ece8] bg-[#faf8f5] hover:bg-[#e3ece8]/60 flex items-center justify-center text-[#1b2e24] transition-colors cursor-pointer"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
 
-          {/* Primary Navigation Portals */}
-          <nav className="flex items-center gap-1 sm:gap-2">
+            <button
+              onClick={() => navigateTo("journey")}
+              className="flex items-center gap-2.5 text-left group cursor-pointer"
+            >
+              <div className="w-8 h-8 rounded-full bg-[#1b2e24] text-[#faf6eb] flex items-center justify-center font-serif font-bold text-sm shadow-xs group-hover:scale-105 transition-transform">
+                心
+              </div>
+              <div>
+                <span className="font-serif font-bold text-base md:text-lg text-[#1b2e24] block leading-tight">
+                  Kokoro Letters
+                </span>
+                <span className="text-[10px] text-[#547365] font-mono hidden sm:block">
+                  Japan Snail Mail Club &amp; Paperie
+                </span>
+              </div>
+            </button>
+          </div>
+
+          {/* Primary Navigation Portals (Desktop clean single line; mobile uses Hamburger Menu) */}
+          <nav className="hidden md:flex items-center gap-1.5">
             {[
-              { id: "journey", label: "Voyage", icon: <Compass className="w-3.5 h-3.5" /> },
-              { id: "journal", label: "Travel Journal", icon: <BookOpen className="w-3.5 h-3.5" /> },
+              { id: "journey", label: "Mail Club", icon: <Compass className="w-3.5 h-3.5" /> },
+              { id: "journal", label: "12-Region Map", icon: <BookOpen className="w-3.5 h-3.5" /> },
               { id: "store", label: "Boutique Store", icon: <ShoppingBag className="w-3.5 h-3.5" /> },
-              { id: "newsletter", label: "Whispers", icon: <Mail className="w-3.5 h-3.5" /> },
+              { id: "newsletter", label: "Archive & Whispers", icon: <Mail className="w-3.5 h-3.5" /> },
               ...(isAdmin ? [{ id: "admin", label: "Admin", icon: <Settings className="w-3.5 h-3.5" /> }] : []),
             ].map((tab) => {
               const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-serif transition-all cursor-pointer ${
+                  onClick={() => navigateTo(tab.id as any)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-serif whitespace-nowrap transition-all cursor-pointer ${
                     isActive
                       ? "bg-[#1b2e24] text-white font-bold shadow-xs"
                       : "text-[#547365] hover:text-[#1b2e24] hover:bg-stone-100/70"
                   }`}
                 >
-                  <span className="hidden sm:inline">{tab.icon}</span>
+                  {tab.icon}
                   <span>{tab.label}</span>
                 </button>
               );
@@ -901,11 +933,11 @@ export default function App() {
       </header>
 
       {/* Main Canvas Viewport */}
-      <main className="max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12">
+      <main className="max-w-7xl mx-auto px-4 md:px-8 py-6 md:py-10 pb-24">
         <AnimatePresence mode="wait">
           
           {/* ======================================================== */}
-          {/* SCREEN 1: VOYAGE (Discovery, Unboxing & Story)            */}
+          {/* SCREEN 1: MAIL CLUB HOME (Clean, Focused Product Funnel) */}
           {/* ======================================================== */}
           {activeTab === "journey" && (
             <motion.div
@@ -914,9 +946,9 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.25 }}
-              className="space-y-16"
+              className="space-y-12"
             >
-              {/* Myth Bridger-Inspired 2-Column Product Hero & Buy Box */}
+              {/* 1. Myth Bridger-Inspired 2-Column Product Hero & Buy Box */}
               <MailClubProductHero
                 destination={planDestination}
                 onToggleDestination={setPlanDestination}
@@ -928,87 +960,42 @@ export default function App() {
                 quantity={heroQuantity}
                 onChangeQuantity={setHeroQuantity}
                 onPrimaryAction={() => setCheckoutDrawerOpen(true)}
-                onExploreJournal={() => {
-                  setActiveTab("journal");
-                  setTimeout(() => {
-                    document.getElementById("interactive-japan-map")?.scrollIntoView({ behavior: "smooth" });
-                  }, 100);
+                onExploreJournal={() => navigateTo("journal", { journalView: "map" })}
+                onOpenStore={() => navigateTo("store", { storeView: "boutique" })}
+                onOpenStampBook={() => navigateTo("journal", { journalView: "stampbook" })}
+                onOpenSampleLetter={() => openSampleLetter("kanto")}
+                onSelectRegionOnMap={(regionId) => navigateTo("journal", { journalView: "map", regionId })}
+                onOpenPayment={(dest) => {
+                  setPlanDestination(dest);
+                  setDefaultCheckoutSelection("first-month");
+                  setCheckoutDrawerOpen(true);
                 }}
                 ctaAnchorRef={heroCtaAnchorRef}
               />
 
-              {/* Full-Width Sage "How It Works" 3-Step Timeline */}
+              {/* 2. Full-Width Sage "How It Works" 3-Step Timeline */}
               <HowItWorksSection
+                onSelectPlans={() => {
+                  setDefaultCheckoutSelection("first-month");
+                  setCheckoutDrawerOpen(true);
+                }}
                 onSelectWaitlist={() => {
                   setDefaultCheckoutSelection("waitlist");
                   setCheckoutDrawerOpen(true);
                 }}
+                onOpenStore={() => navigateTo("store", { storeView: "boutique" })}
+                onOpenStampBook={() => navigateTo("journal", { journalView: "stampbook" })}
               />
 
-              {/* LAYER: Tactile Unboxing Tray */}
-              <div id="tactile-unboxing-tray">
-                <TactileUnboxingTray />
-              </div>
+              {/* 3. 4-Column Craft & Promise Strip */}
+              <CraftPromiseStrip
+                onOpenMap={() => navigateTo("journal", { journalView: "map" })}
+                onOpenStampBook={() => navigateTo("journal", { journalView: "stampbook" })}
+                onOpenPlans={() => setCheckoutDrawerOpen(true)}
+                onOpenWhispers={() => navigateTo("newsletter")}
+              />
 
-              {/* Monthly Letter Showcase Strip */}
-              <div className="space-y-4">
-                <div className="text-center space-y-1">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#547365] bg-[#e3ece8] px-2.5 py-0.5 rounded-full">
-                    Monthly Curations
-                  </span>
-                  <h3 className="text-2xl font-serif font-bold text-[#1b2e24]">
-                    Dispatches from the Meadow
-                  </h3>
-                  <p className="text-xs text-[#547365] max-w-lg mx-auto">
-                    A glimpse into recent and upcoming monthly kits.
-                  </p>
-                </div>
-                <MonthlyLetterShowcase
-                  isSubscriber={isSubscriberActive}
-                  onSubscribe={() => {
-                    setCheckoutDrawerOpen(true);
-                  }}
-                />
-              </div>
-
-              {/* 4-Column Craft & Promise Strip */}
-              <CraftPromiseStrip />
-
-              {/* Interactive Japan Path Preview */}
-              <div className="bg-[#faf6eb] border-2 border-[#dcd3b9] rounded-3xl p-8 md:p-12 text-center space-y-6 vintage-shadow">
-                <div className="max-w-2xl mx-auto space-y-2">
-                  <h3 className="text-2xl md:text-3xl font-serif font-bold text-[#1b2e24]">
-                    Your 12-Moon Path Across Japan
-                  </h3>
-                  <p className="text-xs md:text-sm text-[#547365]">
-                    Trace the route across Hokkaido, Kansai, Yakushima, and beyond. Tap any checkpoint to inspect its folklore or open the full interactive journal.
-                  </p>
-                </div>
-
-                <div className="max-w-xl mx-auto py-2">
-                  <JapanMap
-                    isSubscriber={false}
-                    unlockedRegions={regions.map(r => r.region_id)}
-                    activeRegionId={activeRegionId}
-                    onSelectRegion={handleSelectRegion}
-                    regionsList={regions}
-                  />
-                </div>
-
-                <button
-                  onClick={() => {
-                    setActiveTab("journal");
-                    setTimeout(() => {
-                      document.getElementById("interactive-japan-map")?.scrollIntoView({ behavior: "smooth" });
-                    }, 100);
-                  }}
-                  className="px-6 py-3 bg-[#9cbfae] hover:bg-[#86ab9a] text-[#1b2e24] rounded-2xl text-xs font-serif font-bold transition-all shadow-xs cursor-pointer"
-                >
-                  Enter Travel Journal &amp; Stamp Map
-                </button>
-              </div>
-
-              {/* Warm Sand Newsletter Band */}
+              {/* 4. Warm Sand Newsletter Band */}
               <MeadowNewsletterBand
                 onSubscribeEmail={async (em) => {
                   try {
@@ -1020,9 +1007,6 @@ export default function App() {
                   }
                 }}
               />
-
-              {/* FAQ Section */}
-              <FaqSection />
             </motion.div>
           )}
 
@@ -1393,20 +1377,24 @@ export default function App() {
               ) : null}
 
               {/* Sub-View 1: Catalog */}
+              {/* Sub-View 1: Catalog */}
               {storeSubView === "boutique" && (
-                <StoreFront
-                  destination={planDestination}
-                  onToggleDestination={setPlanDestination}
-                  selectedCurrency={selectedCurrency}
-                  onAddToCart={handleAddToCart}
-                  onDirectSubscribe={handleDirectSubscribe}
-                  onJoinWaitlist={() => {
-                    setDefaultCheckoutSelection("waitlist");
-                    setCheckoutDrawerOpen(true);
-                  }}
-                  onOpenCart={() => setCartDrawerOpen(true)}
-                  cartCount={cartItems.reduce((acc, i) => acc + i.quantity, 0)}
-                />
+                <div className="space-y-12">
+                  <StoreFront
+                    destination={planDestination}
+                    onToggleDestination={setPlanDestination}
+                    selectedCurrency={selectedCurrency}
+                    onAddToCart={handleAddToCart}
+                    onDirectSubscribe={handleDirectSubscribe}
+                    onJoinWaitlist={() => {
+                      setDefaultCheckoutSelection("waitlist");
+                      setCheckoutDrawerOpen(true);
+                    }}
+                    onOpenCart={() => setCartDrawerOpen(true)}
+                    cartCount={cartItems.reduce((acc, i) => acc + i.quantity, 0)}
+                  />
+                  <FaqSection />
+                </div>
               )}
 
               {/* Sub-View 2: Customer Order & Dispatch History */}
@@ -1438,7 +1426,7 @@ export default function App() {
           )}
 
           {/* ======================================================== */}
-          {/* SCREEN 4: WHISPERS & NEWSLETTER (The Postcard Archive)    */}
+          {/* SCREEN 4: WHISPERS & ARCHIVE (Postcards, Craft & Samples)*/}
           {/* ======================================================== */}
           {activeTab === "newsletter" && (
             <motion.div
@@ -1447,6 +1435,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.25 }}
+              className="space-y-12"
             >
               <PostcardWhispers
                 onSubscribeEmail={async (em) => {
@@ -1458,6 +1447,11 @@ export default function App() {
                     return "error";
                   }
                 }}
+              />
+              <TactileUnboxingTray />
+              <MonthlyLetterShowcase
+                isSubscriber={isSubscriberActive}
+                onSubscribe={() => setCheckoutDrawerOpen(true)}
               />
             </motion.div>
           )}
@@ -1479,37 +1473,60 @@ export default function App() {
         </AnimatePresence>
 
         {/* Global Footer */}
-        <footer ref={footerRef} className="mt-20 pt-8 border-t border-[#e3ece8] text-left text-xs text-[#547365] grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div className="space-y-2 md:col-span-2">
-            <div className="flex items-center gap-2">
+        <footer ref={footerRef} className="mt-16 pt-8 border-t border-[#e3ece8] text-left text-xs text-[#547365] grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8">
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => navigateTo("journey")}
+              className="flex items-center gap-2 cursor-pointer"
+            >
               <span className="w-6 h-6 rounded-full bg-[#1b2e24] text-white flex items-center justify-center font-serif font-bold text-xs">
                 心
               </span>
               <span className="font-serif font-bold text-sm text-[#1b2e24]">Kokoro Letters</span>
-            </div>
-            <p className="text-[11px] leading-relaxed max-w-sm">
-              A moonlit journey through Japan, one wax-sealed letter at a time. Thoughtfully curated, printed, and hand-assembled in small batches.
+            </button>
+            <p className="text-[11px] leading-relaxed max-w-xs">
+              A moonlit journey through Japan, one wax-sealed letter at a time. Curated &amp; assembled in small batches.
             </p>
           </div>
 
           <div className="space-y-2">
-            <span className="font-mono font-bold text-[10px] uppercase text-[#1b2e24] block">Wander</span>
+            <span className="font-mono font-bold text-[10px] uppercase text-[#1b2e24] block">Explore</span>
             <div className="flex flex-col gap-1.5 text-[11px]">
-              <button onClick={() => setActiveTab("journey")} className="text-left hover:text-[#1b2e24] cursor-pointer">Our Voyage</button>
-              <button onClick={() => setActiveTab("journal")} className="text-left hover:text-[#1b2e24] cursor-pointer">Travel Journal & Map</button>
-              <button onClick={() => setActiveTab("store")} className="text-left hover:text-[#1b2e24] cursor-pointer">Boutique Store & Passages</button>
-              <button onClick={() => setActiveTab("newsletter")} className="text-left hover:text-[#1b2e24] cursor-pointer">Postcard Whispers</button>
+              <button onClick={() => navigateTo("journey")} className="text-left hover:text-[#1b2e24] cursor-pointer">Mail Club (Home)</button>
+              <button onClick={() => navigateTo("journal", { journalView: "map" })} className="text-left hover:text-[#1b2e24] cursor-pointer">12-Region Japan Map</button>
+              <button onClick={() => navigateTo("journal", { journalView: "stampbook" })} className="text-left hover:text-[#1b2e24] cursor-pointer">Goshuincho Stamp Book</button>
+              <button onClick={() => navigateTo("store", { storeView: "boutique" })} className="text-left hover:text-[#1b2e24] cursor-pointer">Boutique Store &amp; Kits</button>
+              <button onClick={() => navigateTo("newsletter")} className="text-left hover:text-[#1b2e24] cursor-pointer">Letter Archive &amp; Whispers</button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="font-mono font-bold text-[10px] uppercase text-[#1b2e24] block">Support &amp; Account</span>
+            <div className="flex flex-col gap-1.5 text-[11px]">
+              <button onClick={() => navigateTo("store", { storeView: "orders" })} className="text-left hover:text-[#1b2e24] cursor-pointer">My Dispatches &amp; Orders</button>
+              <button onClick={() => setAuthModalOpen(true)} className="text-left hover:text-[#1b2e24] cursor-pointer">Sign In (Magic Link)</button>
+              <button onClick={() => setTermsModalOpen(true)} className="text-left hover:text-[#1b2e24] cursor-pointer">Shipping, Refunds &amp; Terms</button>
+              <button
+                onClick={() => {
+                  setDefaultCheckoutSelection("waitlist");
+                  setCheckoutDrawerOpen(true);
+                }}
+                className="text-left hover:text-[#1b2e24] cursor-pointer"
+              >
+                Join Batch 01 Waitlist
+              </button>
               {isAdmin && (
-                <button onClick={() => setActiveTab("admin")} className="text-left font-mono text-[10px] text-stone-400 hover:text-stone-800 pt-1 cursor-pointer">
-                  Admin Fulfillment Ledger
+                <button onClick={() => navigateTo("admin")} className="text-left font-mono text-[10px] text-stone-400 hover:text-stone-800 pt-1 cursor-pointer">
+                  Admin Sanctuary Ledger
                 </button>
               )}
             </div>
           </div>
 
           <div className="space-y-2">
-            <span className="font-mono font-bold text-[10px] uppercase text-[#1b2e24] block">Founding Batch 01 Waitlist</span>
-            <p className="text-[11px]">Get notified when Batch 01 opens and receive subtle region whispers.</p>
+            <span className="font-mono font-bold text-[10px] uppercase text-[#1b2e24] block">Quick Waitlist</span>
+            <p className="text-[11px]">Get notified when Batch 01 opens.</p>
             <div className="flex gap-1.5">
               <input
                 type="email"
@@ -1556,6 +1573,148 @@ export default function App() {
           </div>
         </footer>
       </main>
+
+      {/* ======================================================== */}
+      {/* HAMBURGER NAVIGATION DRAWER                              */}
+      {/* ======================================================== */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 flex justify-start bg-black/45 backdrop-blur-xs">
+            <div className="absolute inset-0" onClick={() => setMobileMenuOpen(false)} />
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ type: "spring", damping: 28, stiffness: 300 }}
+              className="relative w-full max-w-xs bg-[#faf6eb] h-full shadow-2xl border-r-2 border-[#eedba5] flex flex-col justify-between z-10 overflow-y-auto p-6 text-left"
+            >
+              <div className="space-y-6">
+                <div className="flex items-center justify-between border-b border-[#eedba5] pb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full bg-[#1b2e24] text-[#faf6eb] flex items-center justify-center font-serif font-bold text-sm">
+                      心
+                    </div>
+                    <div>
+                      <span className="font-serif font-bold text-base text-[#1b2e24] block leading-tight">
+                        Kokoro Letters
+                      </span>
+                      <span className="text-[10px] font-mono text-[#547365]">Japan Mail Club</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label="Close navigation menu"
+                    className="w-8 h-8 rounded-full bg-white border border-[#eedba5] flex items-center justify-center text-[#547365] hover:text-[#1b2e24] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Primary Links */}
+                <nav className="space-y-1.5">
+                  {[
+                    { label: "Mail Club (Home)", icon: <Compass className="w-4 h-4" />, active: activeTab === "journey", action: () => navigateTo("journey") },
+                    { label: "12-Region Japan Map", icon: <MapPin className="w-4 h-4" />, active: activeTab === "journal" && journalSubView === "map", action: () => navigateTo("journal", { journalView: "map" }) },
+                    { label: "Goshuincho Stamp Book", icon: <Award className="w-4 h-4" />, active: activeTab === "journal" && journalSubView === "stampbook", action: () => navigateTo("journal", { journalView: "stampbook" }) },
+                    { label: "Boutique Store & Kits", icon: <ShoppingBag className="w-4 h-4" />, active: activeTab === "store" && storeSubView === "boutique", action: () => navigateTo("store", { storeView: "boutique" }) },
+                    { label: "Letter Archive & Whispers", icon: <Mail className="w-4 h-4" />, active: activeTab === "newsletter", action: () => navigateTo("newsletter") },
+                    { label: "My Dispatches & Orders", icon: <Package className="w-4 h-4" />, active: activeTab === "store" && storeSubView === "orders", action: () => navigateTo("store", { storeView: "orders" }) },
+                    { label: "Shipping & Terms", icon: <ShieldCheck className="w-4 h-4" />, active: false, action: () => { setMobileMenuOpen(false); setTermsModalOpen(true); } },
+                    ...(isAdmin ? [{ label: "Admin Sanctuary Ledger", icon: <Settings className="w-4 h-4" />, active: activeTab === "admin", action: () => navigateTo("admin") }] : []),
+                  ].map((item) => (
+                    <button
+                      type="button"
+                      key={item.label}
+                      onClick={item.action}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-serif transition-all cursor-pointer ${
+                        item.active
+                          ? "bg-[#1b2e24] text-white font-bold shadow-xs"
+                          : "text-[#1b2e24] hover:bg-white border border-transparent hover:border-[#eedba5]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 opacity-60" />
+                    </button>
+                  ))}
+                </nav>
+
+                {/* Currency & Region Switcher */}
+                <div className="bg-white rounded-2xl border border-[#eedba5] p-3.5 space-y-3">
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-mono font-bold uppercase text-[#547365] block">
+                      Shipping Region
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPlanDestination("India")}
+                        className={`py-1.5 rounded-lg text-[11px] font-serif cursor-pointer ${
+                          planDestination === "India" ? "bg-[#1b2e24] text-white font-bold" : "bg-[#faf6eb] text-[#547365]"
+                        }`}
+                      >
+                        🇮🇳 India
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPlanDestination("International")}
+                        className={`py-1.5 rounded-lg text-[11px] font-serif cursor-pointer ${
+                          planDestination === "International" ? "bg-[#1b2e24] text-white font-bold" : "bg-[#faf6eb] text-[#547365]"
+                        }`}
+                      >
+                        🌏 Worldwide
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-stone-100">
+                    <span className="text-[10px] font-mono font-bold uppercase text-[#547365]">Currency</span>
+                    <select
+                      value={selectedCurrency}
+                      onChange={(e) => setSelectedCurrency(e.target.value as SupportedCurrency)}
+                      className="bg-[#faf6eb] border border-[#eedba5] rounded-lg px-2 py-1 text-xs font-mono text-[#1b2e24] focus:outline-none cursor-pointer"
+                    >
+                      {Object.keys(INTERNATIONAL_CURRENCIES).map((curr) => (
+                        <option key={curr} value={curr}>
+                          {curr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Drawer Bottom CTAs */}
+              <div className="space-y-2 pt-4 border-t border-[#eedba5]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setDefaultCheckoutSelection("first-month");
+                    setCheckoutDrawerOpen(true);
+                  }}
+                  className="w-full py-2.5 bg-[#46667c] hover:bg-[#385366] text-white rounded-xl text-xs font-serif font-bold transition-colors cursor-pointer"
+                >
+                  Start First Month / Year Bundle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setAuthModalOpen(true);
+                  }}
+                  className="w-full py-2.5 bg-white border border-[#9cbfae] text-[#1b2e24] rounded-xl text-xs font-serif font-bold transition-colors cursor-pointer"
+                >
+                  {session?.authenticated ? `Signed in (${session.email})` : "Sign In with Magic Link"}
+                </button>
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* ======================================================== */}
       {/* LAYER 3: DRAWERS & MODALS                                */}
